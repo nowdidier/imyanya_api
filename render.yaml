@@ -5,43 +5,67 @@ databases:
     plan: free
 
 services:
+  # ----------------------------
+  # Django Web Service
+  # ----------------------------
   - type: web
     name: imyanya-api
     runtime: python
     plan: free
+
     buildCommand: "./build.sh"
     startCommand: "gunicorn imyanya_api.wsgi:application"
+
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.0"
+
+      # --- DATABASE ---
       - key: DATABASE_URL
         fromDatabase:
           name: imyanya-db
           property: connectionString
+
+      # --- DJANGO CORE ---
       - key: SECRET_KEY
         generateValue: true
+
       - key: DEBUG
         value: "False"
+
       - key: ALLOWED_HOSTS
-        value: ".onrender.com,localhost,127.0.0.1"
+        value: ".onrender.com,imyanya.rw,www.imyanya.rw,employer.imyanya.rw"
+
       - key: APPEND_SLASH
         value: "False"
+
+      # --- REDIS ---
+      - key: REDIS_URL
+        fromService:
+          name: imyanya-redis
+          type: redis
+          property: connectionString
+
+      # --- CLOUDINARY (PUBLIC) ---
       - key: CLOUDINARY_CLOUD_NAME
         value: "dswnatoh2"
-      
-      # --- SECRETS (Dashboard Only) ---
+
+      # --- SECRETS (Dashboard only) ---
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+
       - key: FIREBASE_API_KEY
         sync: false
       - key: FIREBASE_APP_ID
         sync: false
+
       - key: SOCIAL_AUTH_GOOGLE_OAUTH2_KEY
         sync: false
       - key: SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET
         sync: false
+
       - key: EMAIL_HOST_USER
         sync: false
       - key: EMAIL_HOST_PASSWORD
@@ -56,21 +80,24 @@ services:
         value: "imyanyabackend.firebasestorage.app"
       - key: FIREBASE_MESSAGING_SENDER_ID
         value: "139891808970"
+
       - key: EMAIL_HOST
         value: "smtp.gmail.com"
       - key: EMAIL_PORT
         value: "587"
+
       - key: CSRF_TRUSTED_ORIGINS
         value: "https://*.onrender.com,https://imyanya.rw,https://www.imyanya.rw,https://employer.imyanya.rw"
+
       - key: WEB_JOB_SEEKER_CLIENT_URL
         value: "https://www.imyanya.rw/"
       - key: WEB_EMPLOYER_CLIENT_URL
         value: "https://employer.imyanya.rw/"
 
+  # ----------------------------
+  # Redis Service (NO IP RULES!)
+  # ----------------------------
   - type: redis
     name: imyanya-redis
     plan: free
     maxmemoryPolicy: allkeys-lru
-    ipAllowList:
-      - cidr: 0.0.0.0/0
-        description: Allow all IPs
