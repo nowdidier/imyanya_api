@@ -71,6 +71,6 @@ services:
     name: imyanya-redis
     plan: free
     maxmemoryPolicy: allkeys-lru
-    allowedIpAddresses: 
-      - address: "0.0.0.0/0"
-        note: "Allow all IPs"
+    ipAllowList:
+      - cidr: 0.0.0.0/0
+        description: Allow all IPs
