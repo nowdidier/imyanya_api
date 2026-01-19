@@ -1,0 +1,140 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: imyanya-db-container
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD}
+      - MYSQL_DATABASE=${DB_NAME}
+    volumes:
+      # Updated SQL init script name
+      - ./data/imyanya_db.sql:/docker-entrypoint-initdb.d/data.sql
+      - imyanya-volume:/var/lib/mysql
+    networks:
+      - imyanya-network
+    ports:
+    - "3307:3306"  # Use port 3307 on host, 3306 in container
+    healthcheck:
+      test: >
+        mysqladmin ping -h localhost -u root -p${DB_PASSWORD} &&
+        mysql -u root -p${DB_PASSWORD} -e 'SELECT 1 FROM information_schema.schemata WHERE schema_name = "${DB_NAME}"'
+      interval: 20s
+      timeout: 30s
+      retries: 10
+      start_period: 180s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  redis:
+    image: redis:alpine
+    container_name: imyanya-redis
+    restart: always
+    command: redis-server --requirepass ${SERVICE_REDIS_PASSWORD} --port ${SERVICE_REDIS_PORT}
+    networks:
+      - imyanya-network
+    ports:
+      - "${SERVICE_REDIS_PORT}:${SERVICE_REDIS_PORT}"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "localhost", "-p", "${SERVICE_REDIS_PORT}", "-a", "${SERVICE_REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  backend:
+    image: imyanya-backend
+    container_name: imyanya-backend-container
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - imyanya-network
+    volumes:
+      - ./:/imyanya_api
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=${SERVICE_REDIS_PORT}
+      - REDIS_PASSWORD=${SERVICE_REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/common/health/"]
+      interval: 30s
+      timeout: 60s
+      retries: 10
+      start_period: 180s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  celery-worker:
+    image: imyanya-backend
+    container_name: imyanya-celery-worker
+    restart: always
+    # Updated celery module paths to imyanya_api
+    command: bash -c "celery -A imyanya_api.celery worker --loglevel=info --concurrency=4 --max-memory-per-child=512000 & celery -A imyanya_api.celery beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler & wait"
+    env_file:
+      - .env
+    networks:
+      - imyanya-network
+    volumes:
+      - ./:/imyanya_api
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+      backend:
+        condition: service_healthy
+        required: true
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 512M
+
+  # Ngrok to expose public API
+  # Domain: ngrok-url (ngrok-url.com)
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: imyanya-ngrok-container
+    restart: always
+    command: start --all --config /etc/ngrok/ngrok.yml
+    volumes:
+      - ./ngrok.yml:/etc/ngrok/ngrok.yml
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+    networks:
+      - imyanya-network
+    depends_on:
+      backend:
+        condition: service_healthy
+        required: true
+
+networks:
+  imyanya-network:
+    name: imyanya-network
+
+volumes:
+  imyanya-volume:

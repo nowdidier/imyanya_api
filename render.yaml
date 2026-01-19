@@ -1,0 +1,73 @@
+databases:
+  - name: imyanya-db
+    databaseName: imyanya_db
+    user: imyanya_user
+    plan: free
+
+services:
+  - type: web
+    name: imyanya-api
+    runtime: python
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn imyanya_api.wsgi:application"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: imyanya-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com,localhost,127.0.0.1"
+      - key: APPEND_SLASH
+        value: "False"
+      - key: CLOUDINARY_CLOUD_NAME
+        value: "dswnatoh2"
+      
+      # --- SECRETS MOVED TO MANUAL SYNC (Dashboard Only) ---
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_KEY
+        sync: false
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+
+      # --- PUBLIC SETTINGS ---
+      - key: FIREBASE_AUTH_DOMAIN
+        value: "imyanyabackend.firebaseapp.com"
+      - key: FIREBASE_PROJECT_ID
+        value: "imyanyabackend"
+      - key: FIREBASE_STORAGE_BUCKET
+        value: "imyanyabackend.firebasestorage.app"
+      - key: FIREBASE_MESSAGING_SENDER_ID
+        value: "139891808970"
+      - key: EMAIL_HOST
+        value: "smtp.gmail.com"
+      - key: EMAIL_PORT
+        value: "587"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://*.onrender.com,https://imyanya.rw,https://www.imyanya.rw,https://employer.imyanya.rw"
+      - key: WEB_JOB_SEEKER_CLIENT_URL
+        value: "https://www.imyanya.rw/"
+      - key: WEB_EMPLOYER_CLIENT_URL
+        value: "https://employer.imyanya.rw/"
+
+  - type: redis
+    name: imyanya-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
