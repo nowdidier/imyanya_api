@@ -29,7 +29,7 @@ services:
       - key: CLOUDINARY_CLOUD_NAME
         value: "dswnatoh2"
       
-      # --- SECRETS MOVED TO MANUAL SYNC (Dashboard Only) ---
+      # --- SECRETS (Dashboard Only) ---
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET
@@ -73,4 +73,4 @@ services:
     maxmemoryPolicy: allkeys-lru
     ipAllowList:
       - cidr: 0.0.0.0/0
-        description: Allow all traffic
+        description: public
