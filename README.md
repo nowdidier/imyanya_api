@@ -13,6 +13,7 @@
 - [📦 Installation Guide](#-installation-guide)
 - [⚙️ Service Configuration](#️-service-configuration)
 - [📚 API Documentation](#-api-documentation)
+- [☁️ Oracle Cloud Deployment (OCI)](docs/DEPLOY_ORACLE_CLOUD.md)
 
 ---
 
