@@ -65,10 +65,10 @@ def job_suggest_title_search(request):
             cache = redis_service.redis_service
             job_title_str = cache.get(job_title_key)
             if job_title_str:
-                print("Đã tồn tại => get từ Redis")
+                print("Exists => get from Redis")
                 words = json.loads(job_title_str)
             else:
-                print("Chưa tồn tại => set vào Redis")
+                print("Does not exist => set in Redis")
                 job_title_list = JobPost.objects.filter(status=var_sys.JOB_POST_STATUS[2][0],
                                                         deadline__gte=datetime.datetime.now().date()) \
                     .values_list("job_name", flat=True)
@@ -80,8 +80,8 @@ def job_suggest_title_search(request):
                           settings.REDIS_JOB_TITLE_EXPIRE_SECONDS)
                 words = job_title_dict
 
-            # max_cost: so tu duoc phep sai
-            # size: so luong ket qua tra ve
+            # max_cost: allowed typo distance
+            # size: number of returned results
             synonyms = {
             }
             autocomplete = AutoComplete(words=words, synonyms=synonyms)
@@ -164,7 +164,7 @@ class PrivateJobPostViewSet(viewsets.ViewSet,
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
         headers = self.get_success_headers(serializer.data)
-        # gui noti cho admin
+        # Send notification to admin
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def update(self, request, *args, **kwargs):
@@ -182,7 +182,7 @@ class PrivateJobPostViewSet(viewsets.ViewSet,
             # forcibly invalidate the prefetch cache on the instance.
             instance._prefetched_objects_cache = {}
 
-        # gui noti yeu cau duyet bai khi khac trang thai "cho duyet"
+        # Send an approval-required notification when status is not pending approval
         if old_status != var_sys.JOB_POST_STATUS[0][0]:
             helper.add_post_verify_required_notifications(
                 company=user.company,
@@ -388,7 +388,7 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
         company = job_post.company
 
         domain = settings.DOMAIN_CLIENT["job_seeker"]
-        subject = f"Xác nhận ứng tuyển: {job_post.job_name}"
+        subject = f"Application confirmation: {job_post.job_name}"
         to = [user.email]
         data = {
             "full_name": user.full_name,
@@ -643,7 +643,7 @@ class JobPostNotificationViewSet(viewsets.ViewSet,
 class JobSeekerStatisticViewSet(viewsets.ViewSet):
     permission_classes = [perms_custom.IsJobSeekerUser]
 
-    # thong ke tong quan
+    # General statistics
     def general_statistics(self, request):
         user = request.user
         total_apply = JobPostActivity.objects.filter(user=user).count()
@@ -658,7 +658,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
             "totalFollow": total_follow
         })
 
-    # dem so nha tuyen dung da xem ho so
+    # Count employers who viewed the resume
     def total_view(self, request):
         user = request.user
         total_view = ResumeViewed.objects.filter(resume__user=user).aggregate(Sum('views'))
@@ -667,7 +667,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
             "totalView": total_view.get('views__sum', 0) if total_view.get('views__sum') else 0,
         })
 
-    # thong ke hoat dong
+    # Activity statistics
     def activity_statistics(self, request):
         user = request.user
 
@@ -715,9 +715,9 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
         data1 = []
         data2 = []
         data3 = []
-        title1 = "Việc đã ứng tuyển"
-        title2 = "Việc đã lưu"
-        title3 = "Công ty đang theo dõi"
+        title1 = "Applied jobs"
+        title2 = "Saved jobs"
+        title3 = "Followed companies"
         date_range = pd.date_range(start=first_day_of_month_no_utc, end=last_day_of_month_no_utc,
                                    freq='M', normalize=True)
         for date in date_range:
@@ -757,7 +757,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
 class EmployerStatisticViewSet(viewsets.ViewSet):
     permission_classes = [perms_custom.IsEmployerUser]
 
-    # thong ke tong quan
+    # General statistics
     def general_statistics(self, request):
         user = request.user
 
@@ -775,7 +775,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "totalApply": total_apply
         })
 
-    # bieu do tuyen dung
+    # Recruitment chart
     def recruitment_statistics(self, request):
         data = request.data
         serializer = StatisticsSerializer(data=data)
@@ -814,7 +814,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
 
         return var_res.response_data(data=data_results)
 
-    # bieu do ung vien
+    # Candidate chart
     def candidate_statistics(self, request):
         user = request.user
         data = request.data
@@ -874,7 +874,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "backgroundColor2": "rgba(255, 99, 132, 0.5)"
         })
 
-    # bieu do tuyen dung va ung vien
+    # Recruitment and candidate chart
     def application_statistics(self, request):
         user = request.user
         data = request.data
@@ -909,8 +909,8 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             labels.append(label)
 
         return var_res.response_data(data={
-            "title1": "Việc làm",
-            "title2": "Ứng tuyển",
+            "title1": "Jobs",
+            "title2": "Applications",
             "labels": labels,
             "data1": data1,
             "data2": data2,
@@ -918,7 +918,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "backgroundColor2": "red"
         })
 
-    # bieu do tuyen dung theo cap bac
+    # Recruitment chart by rank
     def recruitment_statistics_by_rank(self, request):
         data = request.data
         serializer = StatisticsSerializer(data=data)

@@ -175,18 +175,18 @@ class JobPostViewSet(viewsets.ViewSet,
             print(">> BAD REQUEST >> get_job_posts_around: ", filter_serializer.errors)
             return var_res.Response(status=status.HTTP_400_BAD_REQUEST)
         filter_data = filter_serializer.data
-        # latitude truyền vào
+        # Input latitude
         lat = filter_data.get('currentLatitude')
-        # longitude truyền vào
+        # Input longitude
         lng = filter_data.get('currentLongitude')
-        # bán kính truyền vào (đơn vị km)
+        # Input radius in kilometers
         radius = filter_data.get("radius")
 
-        # Chuyển đổi vị trí truyền vào thành radian
+        # Convert the input position to radians
         lat_radian = Radians(lat)
         lng_radian = Radians(lng)
 
-        # Tính toán khoảng cách và filter các dòng thỏa mãn
+        # Calculate distance and filter matching rows
         queryset = self.filter_queryset(self.get_queryset()
                                         .filter(status=var_sys.JOB_POST_STATUS[2][0], deadline__gte=datetime.datetime.now().date()
                                                 ).annotate(
@@ -235,7 +235,7 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
         company = job_post.company
 
         domain = settings.DOMAIN_CLIENT["job_seeker"]
-        subject = f"Xác nhận ứng tuyển: {job_post.job_name}"
+        subject = f"Application confirmation: {job_post.job_name}"
         to = [user.email]
         data = {
             "full_name": user.full_name,

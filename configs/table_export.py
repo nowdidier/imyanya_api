@@ -2,36 +2,36 @@ MAX_ROWS = 10000
 
 JOB_POSTS_EXPORT_FIELD = {
     "stt": "STT",
-    "id": "Mã Việc Làm",
-    "jobName": "Chức Danh",
-    "deadline": "Ngày Hết Hạn",
-    "createAt": "Ngày Đăng",
-    "appliedNumber": "Số Hồ Sơ Ứng Tuyển",
-    "views": "Lượt Xem"
+    "id": "Job ID",
+    "jobName": "Job Title",
+    "deadline": "Deadline",
+    "createAt": "Posted Date",
+    "appliedNumber": "Application Count",
+    "views": "Views"
 }
 
 RESUMES_EXPORT_FIELD = {
     "stt": "STT",
-    "title": "Tên hồ sơ",
-    "fullName": "Họ và tên",
+    "title": "Resume Title",
+    "fullName": "Full Name",
     "email": "Email",
-    "phone": "Số điện thoại",
-    "gender": "Giới tính",
-    "birthday": "Ngày sinh",
-    "address": "Địa chỉ",
-    "createAt": "Ngày lưu"
+    "phone": "Phone Number",
+    "gender": "Gender",
+    "birthday": "Birthday",
+    "address": "Address",
+    "createAt": "Saved Date"
 }
 
 JOB_POST_ACTIVITY_FIELD = {
     "stt": "STT",
-    "title": "Tên hồ sơ",
-    "fullName": "Họ và tên",
+    "title": "Resume Title",
+    "fullName": "Full Name",
     "email": "Email",
-    "phone": "Số điện thoại",
-    "gender": "Giới tính",
-    "birthday": "Ngày sinh",
-    "address": "Địa chỉ",
-    "jobName": "Vị trí ứng tuyển",
-    "createAt": "Ngày ứng tuyển",
-    "statusApply": "Kết quả tuyển dụng"
+    "phone": "Phone Number",
+    "gender": "Gender",
+    "birthday": "Birthday",
+    "address": "Address",
+    "jobName": "Applied Position",
+    "createAt": "Application Date",
+    "statusApply": "Recruitment Result"
 }

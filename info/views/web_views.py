@@ -352,7 +352,7 @@ class ResumeViewSet(viewsets.ViewSet,
             company = user.company
             helper.add_employer_viewed_resume_notifications(
                 company.company_name,
-                "Đã xem hồ sơ của bạn",
+                "Viewed your profile",
                 company.logo.get_full_url(
                 ) if company.logo else var_sys.AVATAR_DEFAULT["COMPANY_LOGO"],
                 self.get_object().user_id
@@ -412,7 +412,7 @@ class ResumeViewedAPIView(views.APIView):
     renderer_classes = [renderers.MyJSONRenderer]
     pagination_class = paginations.CustomPagination
 
-    # danh sach luot xem cua NTD doi voi ung vien hien tai
+    # Employer view list for the current candidate
     def get(self, request):
         user = request.user
 
@@ -441,7 +441,7 @@ class ResumeSavedViewSet(viewsets.ViewSet,
     filter_backends = [DjangoFilterBackend]
 
     def list(self, request, *args, **kwargs):
-        # danh sach ho so da luu cua nha tuyen dung
+        # Resume list saved by the employer
         user = request.user
         queryset = self.filter_queryset(self.get_queryset()
                                         .filter(company=user.company, resume__is_active=True)
