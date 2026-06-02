@@ -1,0 +1,115 @@
+databases:
+  - name: imyanya-db
+    databaseName: imyanya_db
+    user: imyanya_user
+    plan: free
+
+services:
+  # ----------------------------
+  # Django Web Service
+  # ----------------------------
+  - type: web
+    name: imyanya-api
+    runtime: python
+    plan: free
+
+    buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
+    startCommand: "python manage.py migrate --noinput && gunicorn myjob_api.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.0"
+
+      # --- DATABASE ---
+      - key: DATABASE_URL
+        fromDatabase:
+          name: imyanya-db
+          property: connectionString
+
+      # --- DJANGO CORE ---
+      - key: SECRET_KEY
+        generateValue: true
+
+      - key: DEBUG
+        value: "False"
+
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com,imyanya.rw,www.imyanya.rw,employers.imyanya.rw,www.employers.imyanya.rw,employer.imyanya.rw,api.imyanya.rw"
+
+      - key: APPEND_SLASH
+        value: "False"
+
+      # --- REDIS ---
+      - key: REDIS_URL
+        fromService:
+          name: imyanya-redis
+          type: redis
+          property: connectionString
+
+      # --- CLOUDINARY (PUBLIC) ---
+      - key: CLOUDINARY_CLOUD_NAME
+        value: "dswnatoh2"
+
+      # --- SECRETS (Dashboard only) ---
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_KEY
+        sync: false
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET
+        sync: false
+
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+
+      # --- PUBLIC SETTINGS ---
+      - key: FIREBASE_AUTH_DOMAIN
+        value: "imyanyabackend.firebaseapp.com"
+      - key: FIREBASE_PROJECT_ID
+        value: "imyanyabackend"
+      - key: FIREBASE_STORAGE_BUCKET
+        value: "imyanyabackend.firebasestorage.app"
+      - key: FIREBASE_MESSAGING_SENDER_ID
+        value: "139891808970"
+
+      - key: EMAIL_HOST
+        value: "smtp.gmail.com"
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_USE_SSL
+        value: "False"
+
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://*.onrender.com,https://imyanya.rw,https://www.imyanya.rw,https://employers.imyanya.rw,https://www.employers.imyanya.rw,https://employer.imyanya.rw,https://api.imyanya.rw"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://imyanya.rw,https://www.imyanya.rw,https://employers.imyanya.rw,https://www.employers.imyanya.rw,https://employer.imyanya.rw"
+
+      - key: WEB_JOB_SEEKER_CLIENT_URL
+        value: "https://imyanya.rw/"
+      - key: WEB_EMPLOYER_CLIENT_URL
+        value: "https://employers.imyanya.rw/"
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_TOKEN_URL
+        value: "https://oauth2.googleapis.com/token"
+      - key: SOCIAL_AUTH_GOOGLE_OAUTH2_REDIRECT_URI
+        value: "https://imyanya.rw"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "True"
+
+  # ----------------------------
+  # Redis Service (NO IP RULES!)
+  # ----------------------------
+  - type: redis
+    name: imyanya-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
