@@ -8,14 +8,22 @@ from django.conf import settings
 class RedisService:
     def __init__(self):
         try:
-            self.redis_service = redis.StrictRedis(
-                host=settings.SERVICE_REDIS_HOST,
-                port=settings.SERVICE_REDIS_PORT,
-                db=settings.SERVICE_REDIS_DB,
-                password=settings.SERVICE_REDIS_PASSWORD,
-                decode_responses=True,
-                charset="utf-8"
-            )
+            if settings.REDIS_URL:
+                self.redis_service = redis.StrictRedis.from_url(
+                    settings.REDIS_URL,
+                    decode_responses=True,
+                    charset="utf-8"
+                )
+            else:
+                self.redis_service = redis.StrictRedis(
+                    host=settings.SERVICE_REDIS_HOST,
+                    port=settings.SERVICE_REDIS_PORT,
+                    db=settings.SERVICE_REDIS_DB,
+                    username=settings.SERVICE_REDIS_USERNAME or None,
+                    password=settings.SERVICE_REDIS_PASSWORD,
+                    decode_responses=True,
+                    charset="utf-8"
+                )
         except Exception as e:
             print('=====', 'error: {}'.format(e))
             exc_type, exc_obj, exc_tb = sys.exc_info()

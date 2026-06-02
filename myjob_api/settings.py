@@ -17,7 +17,9 @@ from decouple import config
 from pathlib import Path
 from datetime import timedelta
 from celery.schedules import crontab
+from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
+from urllib.parse import parse_qsl, unquote, urlparse
 import cloudinary
 import firebase_admin
 from firebase_admin import credentials
@@ -143,21 +145,75 @@ CKEDITOR_CONFIGS = {
 }
 
 # Database
-DATABASES = {
-    'default': {
+def database_config_from_url(database_url):
+    parsed = urlparse(database_url)
+    scheme = parsed.scheme.split('+', 1)[0]
+    engine_by_scheme = {
+        'postgres': 'django.db.backends.postgresql',
+        'postgresql': 'django.db.backends.postgresql',
+        'mysql': 'django.db.backends.mysql',
+    }
+
+    engine = engine_by_scheme.get(scheme)
+    if engine is None:
+        raise ImproperlyConfigured(f"Unsupported DATABASE_URL scheme: {parsed.scheme}")
+
+    database_config = {
+        'ENGINE': engine,
+        'NAME': unquote(parsed.path.lstrip('/')),
+    }
+
+    if parsed.username:
+        database_config['USER'] = unquote(parsed.username)
+    if parsed.password:
+        database_config['PASSWORD'] = unquote(parsed.password)
+    if parsed.hostname:
+        database_config['HOST'] = parsed.hostname
+    if parsed.port:
+        database_config['PORT'] = parsed.port
+
+    query_params = dict(parse_qsl(parsed.query))
+    if engine == 'django.db.backends.postgresql' and query_params.get('sslmode'):
+        database_config['OPTIONS'] = {'sslmode': query_params['sslmode']}
+    else:
+        mysql_ssl_mode = query_params.get('ssl_mode') or query_params.get('ssl-mode')
+        if engine == 'django.db.backends.mysql' and mysql_ssl_mode:
+            database_config['OPTIONS'] = {'ssl_mode': mysql_ssl_mode}
+
+    return database_config
+
+
+DATABASE_URL = config('DATABASE_URL', default='').strip()
+
+if DATABASE_URL:
+    default_database = database_config_from_url(DATABASE_URL)
+else:
+    default_database = {
         'ENGINE': config('DB_ENGINE', default='django.db.backends.mysql'),
         'NAME': config('DB_NAME'),
         'USER': config('DB_USER'),
         'PASSWORD': config('DB_PASSWORD'),
         'HOST': config('DB_HOST'),
         'PORT': config('DB_PORT', cast=int),
-        'OPTIONS': {
-            'ssl': {
-                'ca': config('DB_CA_CERT', default=str(BASE_DIR / 'isrgrootx1.pem')),
-            }
-        }
     }
-}
+
+DB_CA_CERT = config('DB_CA_CERT', default='').strip()
+
+if DB_CA_CERT:
+    db_ca_cert_path = Path(DB_CA_CERT)
+    if not db_ca_cert_path.is_absolute():
+        db_ca_cert_path = BASE_DIR / db_ca_cert_path
+
+    if not db_ca_cert_path.exists():
+        raise ImproperlyConfigured(f"DB_CA_CERT points to a missing file: {db_ca_cert_path}")
+
+    database_options = default_database.setdefault('OPTIONS', {})
+    if default_database['ENGINE'] == 'django.db.backends.postgresql':
+        database_options['sslrootcert'] = str(db_ca_cert_path)
+    else:
+        database_options.setdefault('ssl', {})['ca'] = str(db_ca_cert_path)
+
+DATABASES = {'default': default_database}
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -231,11 +287,21 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_REDIRECT_URL = '/'
 
 # Redis
-SERVICE_REDIS_HOST = config('SERVICE_REDIS_HOST')
-SERVICE_REDIS_PORT = config('SERVICE_REDIS_PORT', cast=int)
-SERVICE_REDIS_USERNAME = config('SERVICE_REDIS_USERNAME')
-SERVICE_REDIS_PASSWORD = config('SERVICE_REDIS_PASSWORD')
-SERVICE_REDIS_DB = config('SERVICE_REDIS_DB', cast=int)
+REDIS_URL = config('REDIS_URL', default='').strip()
+
+if REDIS_URL:
+    redis_url = urlparse(REDIS_URL)
+    SERVICE_REDIS_HOST = redis_url.hostname or ''
+    SERVICE_REDIS_PORT = redis_url.port or 6379
+    SERVICE_REDIS_USERNAME = unquote(redis_url.username or '')
+    SERVICE_REDIS_PASSWORD = unquote(redis_url.password or '')
+    SERVICE_REDIS_DB = int(redis_url.path.lstrip('/') or 0)
+else:
+    SERVICE_REDIS_HOST = config('SERVICE_REDIS_HOST')
+    SERVICE_REDIS_PORT = config('SERVICE_REDIS_PORT', cast=int)
+    SERVICE_REDIS_USERNAME = config('SERVICE_REDIS_USERNAME', default='')
+    SERVICE_REDIS_PASSWORD = config('SERVICE_REDIS_PASSWORD')
+    SERVICE_REDIS_DB = config('SERVICE_REDIS_DB', cast=int)
 
 # Facebook OAuth
 SOCIAL_AUTH_FACEBOOK_DIALOG_URL = 'https://www.facebook.com/v15.0/dialog/oauth/'
@@ -277,8 +343,8 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_USE_TLS = True
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 
-CELERY_BROKER_URL = f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
-CELERY_RESULT_BACKEND = f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
+CELERY_BROKER_URL = REDIS_URL or f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
+CELERY_RESULT_BACKEND = REDIS_URL or f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_ACCEPT_CONTENT = ['json']
