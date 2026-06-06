@@ -13,13 +13,8 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 import os
 import json
 from datetime import datetime
-from decouple import config
 from pathlib import Path
-from datetime import timedelta
-from celery.schedules import crontab
-from django.core.exceptions import ImproperlyConfigured
-from django.utils import timezone
-from urllib.parse import parse_qsl, unquote, urlparse
+from decouple import config
 import cloudinary
 import firebase_admin
 from firebase_admin import credentials
@@ -27,16 +22,24 @@ from firebase_admin import credentials
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Quick-start development settings - unsuitable for production
+# See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-m)n0iq(0d55p5$xc7t)wmn5$9-dv8zw1a3k9nwnf#v86&mu=gt'
 
 APP_ENVIRONMENT = config('APP_ENV')
 
-COMPANY_NAME = "Imyanya"
+COMPANY_NAME = "MyJob"
 
-# Web client URLs
+# Web client URL
 WEB_JOB_SEEKER_CLIENT_URL = config("WEB_JOB_SEEKER_CLIENT_URL")
 WEB_EMPLOYER_CLIENT_URL = config("WEB_EMPLOYER_CLIENT_URL")
+
+DOMAIN_CLIENT = {
+    "job_seeker": WEB_JOB_SEEKER_CLIENT_URL if WEB_JOB_SEEKER_CLIENT_URL else "http://127.0.0.1:3000/",
+    "employer": WEB_EMPLOYER_CLIENT_URL if WEB_EMPLOYER_CLIENT_URL else "http://localhost:3000/",
+}
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=False, cast=bool)
@@ -57,8 +60,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # third-party
-    'corsheaders',
     'cloudinary',
     'django_admin_listfilter_dropdown',
     'ckeditor',
@@ -80,15 +81,11 @@ INSTALLED_APPS = [
     'job',
     'myjob',
     'chatbot',
+    'corsheaders'
 ]
 
-# CorsMiddleware must be first (before CommonMiddleware) so CORS headers are
-# added before any other middleware can short-circuit the request.
-# WhiteNoiseMiddleware must be right after SecurityMiddleware for best performance.
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -96,6 +93,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
 
 ROOT_URLCONF = 'myjob_api.urls'
@@ -135,9 +134,9 @@ CKEDITOR_CONFIGS = {
                        'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock']},
             {'name': 'insert',
              'items': ['Table', 'HorizontalRule']},
-            '/',
+            '/',  # put this to force next toolbar on new line
         ],
-        'toolbar': 'YourCustomToolbarConfig',
+        'toolbar': 'YourCustomToolbarConfig',  # put selected toolbar config here
         'height': 280,
         'width': '100%',
         'tabSpaces': 4,
@@ -216,6 +215,8 @@ if DB_CA_CERT:
 DATABASES = {'default': default_database}
 
 # Password validation
+# https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -260,8 +261,10 @@ AUTHENTICATION_BACKENDS = (
     # Facebook OAuth2
     'social_core.backends.facebook.FacebookAppOAuth2',
     'social_core.backends.facebook.FacebookOAuth2',
+
     # Google OAuth2
     'social_core.backends.google.GoogleOAuth2',
+
     # drf_social_oauth2
     'drf_social_oauth2.backends.DjangoOAuth2',
     # Django
@@ -269,54 +272,57 @@ AUTHENTICATION_BACKENDS = (
 )
 
 # Internationalization
+# https://docs.djangoproject.com/en/4.1/topics/i18n/
+
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'Africa/Kigali'   # fixed: was Asia/Ho_Chi_Minh
+TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
 USE_I18N = True
+
 USE_TZ = True
 
-# Static files
+# Static files (CSS, JavaScript, Images)
+# https://docs.djangoproject.com/en/4.1/howto/static-files/
+
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, "myjob_api", "static")]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 CKEDITOR_UPLOAD_PATH = "uploads/"
+# Default primary key field type
+# https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 LOGIN_REDIRECT_URL = '/'
 
-# Redis
-REDIS_URL = config('REDIS_URL', default='').strip()
+SERVICE_REDIS_HOST = config('SERVICE_REDIS_HOST')
+SERVICE_REDIS_PORT = config('SERVICE_REDIS_PORT', cast=int)
+SERVICE_REDIS_USERNAME = config('SERVICE_REDIS_USERNAME')
+SERVICE_REDIS_PASSWORD = config('SERVICE_REDIS_PASSWORD')
+SERVICE_REDIS_DB = config('SERVICE_REDIS_DB', cast=int)
 
-if REDIS_URL:
-    redis_url = urlparse(REDIS_URL)
-    SERVICE_REDIS_HOST = redis_url.hostname or ''
-    SERVICE_REDIS_PORT = redis_url.port or 6379
-    SERVICE_REDIS_USERNAME = unquote(redis_url.username or '')
-    SERVICE_REDIS_PASSWORD = unquote(redis_url.password or '')
-    SERVICE_REDIS_DB = int(redis_url.path.lstrip('/') or 0)
-else:
-    SERVICE_REDIS_HOST = config('SERVICE_REDIS_HOST')
-    SERVICE_REDIS_PORT = config('SERVICE_REDIS_PORT', cast=int)
-    SERVICE_REDIS_USERNAME = config('SERVICE_REDIS_USERNAME', default='')
-    SERVICE_REDIS_PASSWORD = config('SERVICE_REDIS_PASSWORD')
-    SERVICE_REDIS_DB = config('SERVICE_REDIS_DB', cast=int)
-
-# Facebook OAuth
+# FACEBOOK
+# Facebook configuration
 SOCIAL_AUTH_FACEBOOK_DIALOG_URL = 'https://www.facebook.com/v15.0/dialog/oauth/'
 SOCIAL_AUTH_FACEBOOK_OAUTH2_REVOKE_TOKEN_URL = 'https://graph.facebook.com/v15.0/me/permissions'
 SOCIAL_AUTH_FACEBOOK_KEY = config('SOCIAL_AUTH_FACEBOOK_KEY')
 SOCIAL_AUTH_FACEBOOK_SECRET = config('SOCIAL_AUTH_FACEBOOK_SECRET')
+# Define SOCIAL_AUTH_FACEBOOK_SCOPE to get extra permissions from Facebook.
+# Email is not sent by default, to get it, you must request the email permission.
 SOCIAL_AUTH_FACEBOOK_SCOPE = ['email']
 SOCIAL_AUTH_FACEBOOK_PROFILE_EXTRA_PARAMS = {
     'fields': 'id,name,email,first_name,last_name'
 }
 
-# Google OAuth
+# GOOGLE
+# Google configuration
+SOCIAL_AUTH_GOOGLE_OAUTH2_REDIRECT_URI = DOMAIN_CLIENT['job_seeker'].rstrip('/')
+SOCIAL_AUTH_GOOGLE_OAUTH2_TOKEN_URL = 'https://accounts.google.com/o/oauth2/token'
 SOCIAL_AUTH_GOOGLE_OAUTH2_URL = 'https://accounts.google.com/o/oauth2/auth'
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config('SOCIAL_AUTH_GOOGLE_OAUTH2_KEY')
 SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config('SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET')
+# Define SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE to get extra permissions from Google.
 SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
     'https://www.googleapis.com/auth/userinfo.email',
     'https://www.googleapis.com/auth/userinfo.profile',
@@ -334,7 +340,6 @@ SOCIAL_AUTH_PIPELINE = (
     'social_core.pipeline.user.user_details'
 )
 
-# Email
 EMAIL_HOST = config('EMAIL_HOST')
 EMAIL_PORT = config('EMAIL_PORT', cast=int)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER')
@@ -343,19 +348,21 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_USE_TLS = True
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 
-CELERY_BROKER_URL = REDIS_URL or f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
-CELERY_RESULT_BACKEND = REDIS_URL or f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
+CELERY_BROKER_URL = f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
+CELERY_RESULT_BACKEND = f"redis://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_ACCEPT_CONTENT = ['json']
-CELERY_TIMEZONE = 'Africa/Kigali'   # fixed: was Asia/Ho_Chi_Minh
+CELERY_TIMEZONE = 'Asia/Ho_Chi_Minh'
 DJANGO_CELERY_BEAT_TZ_AWARE = True
+
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
-# Cloudinary
 CLOUDINARY_CLOUD_NAME = config('CLOUDINARY_CLOUD_NAME')
+
 CLOUDINARY_BUCKET_NAME = 'myjob-bucket'
 
+# Set the Cloudinary configuration
 cloudinary.config(
     cloud_name=CLOUDINARY_CLOUD_NAME,
     api_key=config('CLOUDINARY_API_KEY'),
@@ -368,17 +375,14 @@ CLOUDINARY_DIRECTORY = {
     "avatar": f"{CLOUDINARY_BUCKET_NAME}/avatar/",
     "cv": f"{CLOUDINARY_BUCKET_NAME}/cv/",
     "logo": f"{CLOUDINARY_BUCKET_NAME}/logo/",
-    "cover_image": f"{CLOUDINARY_BUCKET_NAME}/cover-image/",
-    "company_image": f"{CLOUDINARY_BUCKET_NAME}/company-image/",
-    "career_image": f"{CLOUDINARY_BUCKET_NAME}/career-images/",
-    "web_banner": f"{CLOUDINARY_BUCKET_NAME}/banners/web-banners/",
-    "mobile_banner": f"{CLOUDINARY_BUCKET_NAME}/banners/mobile-banners/",
-    "system": f"{CLOUDINARY_BUCKET_NAME}/system/"
-}
-
-DOMAIN_CLIENT = {
-    "job_seeker": WEB_JOB_SEEKER_CLIENT_URL if WEB_JOB_SEEKER_CLIENT_URL else "http://127.0.0.1:3000/",
-    "employer": WEB_EMPLOYER_CLIENT_URL if WEB_EMPLOYER_CLIENT_URL else "http://localhost:3000/",
+    "cover_image": f"{CLOUDINARY_BUCKET_NAME}/cover_image/",
+    "company_image": f"{CLOUDINARY_BUCKET_NAME}/company_image/",
+    "career_image": f"{CLOUDINARY_BUCKET_NAME}/career_image/",
+    "web_banner": f"{CLOUDINARY_BUCKET_NAME}/banners/web_banners/",
+    "mobile_banner": f"{CLOUDINARY_BUCKET_NAME}/banners/mobile_banners/",
+    "system": f"{CLOUDINARY_BUCKET_NAME}/system/",
+    "icons": f"{CLOUDINARY_BUCKET_NAME}/icons/",
+    "about_us": f"{CLOUDINARY_BUCKET_NAME}/about_us/"
 }
 
 REDIRECT_LOGIN_CLIENT = "dang-nhap"
@@ -395,10 +399,7 @@ REDIS_JOB_TITLE_EXPIRE_SECONDS = 14400
 SMS_BASE_URL = "https://qy1kdr.api.infobip.com"
 SMS_API_KEY = config('SMS_API_KEY')
 
-# Firebase
-# On Koyeb (Linux container), do NOT use a file path — there is no filesystem.
-# Instead, store the entire service account JSON as a single-line string in
-# the FIREBASE_CREDENTIALS_JSON env var on Koyeb, then parse it here.
+# FIREBASE
 FIREBASE_CONFIG = {
     "apiKey": config('FIREBASE_API_KEY', default=''),
     "authDomain": config('FIREBASE_AUTH_DOMAIN', default=''),
@@ -406,18 +407,17 @@ FIREBASE_CONFIG = {
     "storageBucket": config('FIREBASE_STORAGE_BUCKET', default=''),
     "messagingSenderId": config('FIREBASE_MESSAGING_SENDER_ID', default=''),
     "appId": config('FIREBASE_APP_ID', default=''),
-    "databaseURL": config('FIREBASE_DATABASE_URL', default=''),
+    "measurementId": config('FIREBASE_MEASUREMENT_ID', default='')
 }
+# Load Firebase credentials
+FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
+if FIREBASE_CREDENTIALS_PATH and os.path.exists(FIREBASE_CREDENTIALS_PATH):
+    with open(FIREBASE_CREDENTIALS_PATH, "r") as f:
+        FIREBASE_SERVER_CONFIG = json.load(f)
+else:
+    FIREBASE_SERVER_CONFIG = {}
+# Initialize Firebase
+cred = credentials.Certificate(FIREBASE_SERVER_CONFIG)
+firebase_admin.initialize_app(cred)
 
-FIREBASE_CREDS_JSON = config('FIREBASE_CREDENTIALS_JSON', default='{}')
-FIREBASE_SERVER_CONFIG = json.loads(FIREBASE_CREDS_JSON)
-
-if FIREBASE_SERVER_CONFIG:
-    cred = credentials.Certificate(FIREBASE_SERVER_CONFIG)
-    firebase_admin.initialize_app(cred, {
-        'databaseURL': config('FIREBASE_DATABASE_URL', default='')
-    })
-
-# fixed: os.path.join uses the correct separator for the OS (Linux on Koyeb)
-# was: 'myjob_api\\' (Windows backslash — crashes on Linux)
-JSON_PATH = os.path.join(BASE_DIR, 'myjob_api')
+JSON_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'myjob_api\\')
