@@ -388,22 +388,22 @@ class CustomAdminSite(admin.AdminSite):
         now = timezone.now()
         last_month = now.replace(day=1) - timedelta(days=1)
 
-        # Registered job seekers
+        # so luong ung vien dang ky
         job_seeker_queryset = User.objects.filter(role_name=var_sys.JOB_SEEKER)
         total_job_seeker = job_seeker_queryset.count()
         last_month_total_job_seeker = job_seeker_queryset.filter(create_at__lte=last_month).count()
 
-        # Registered employers
+        # so luong nha tuyen dung dang ky
         employer_queryset = User.objects.filter(role_name=var_sys.EMPLOYER)
         total_employer = employer_queryset.count()
         last_month_total_employer = employer_queryset.filter(create_at__lte=last_month).count()
 
-        # Job postings
+        # so luong viec lam
         job_post_queryset = JobPost.objects.filter()
         total_job_post = job_post_queryset.count()
         last_month_total_job_post = job_post_queryset.filter(create_at__lte=last_month).count()
 
-        # Applications
+        # so luong ung tuyen
         job_post_activity_queryset = JobPostActivity.objects.filter()
         total_job_post_activity = job_post_activity_queryset.count()
         last_month_total_job_post_activity = job_post_activity_queryset.filter(create_at__lte=last_month).count()

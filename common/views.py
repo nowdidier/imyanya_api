@@ -205,16 +205,12 @@ def health_check(request):
 
     # Test Redis connection
     try:
-        if settings.REDIS_URL:
-            redis_client = Redis.from_url(settings.REDIS_URL)
-        else:
-            redis_client = Redis(
-                host=settings.SERVICE_REDIS_HOST,
-                port=settings.SERVICE_REDIS_PORT,
-                db=settings.SERVICE_REDIS_DB,
-                username=settings.SERVICE_REDIS_USERNAME or None,
-                password=settings.SERVICE_REDIS_PASSWORD,
-            )
+        redis_client = Redis(
+            host=settings.SERVICE_REDIS_HOST,
+            port=settings.SERVICE_REDIS_PORT,
+            db=settings.SERVICE_REDIS_DB,
+            password=settings.SERVICE_REDIS_PASSWORD,
+        )
         redis_status = redis_client.ping()
     except:
         redis_status = False

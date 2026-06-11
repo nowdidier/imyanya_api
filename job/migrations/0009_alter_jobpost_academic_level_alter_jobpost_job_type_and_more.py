@@ -13,21 +13,21 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='jobpost',
             name='academic_level',
-            field=models.SmallIntegerField(choices=[(1, 'Postgraduate'), (2, 'University'), (3, 'College'), (4, 'Intermediate'), (5, 'High school'), (6, 'Certificate')]),
+            field=models.SmallIntegerField(choices=[(1, 'Trên Đại học'), (2, 'Đại học'), (3, 'Cao đẳng'), (4, 'Trung cấp'), (5, 'Trung học'), (6, 'Chứng chỉ')]),
         ),
         migrations.AlterField(
             model_name='jobpost',
             name='job_type',
-            field=models.SmallIntegerField(choices=[(1, 'Permanent full-time'), (2, 'Temporary full-time'), (3, 'Permanent part-time'), (4, 'Temporary part-time'), (5, 'Consulting contract'), (6, 'Internship'), (7, 'Other')]),
+            field=models.SmallIntegerField(choices=[(1, 'Toàn thời gian cố định'), (2, 'Toàn thời gian tạm thời'), (3, 'Bán thời gian cố định'), (4, 'Bán thời gian tạm thời'), (5, 'Theo hợp đồng tư vấn'), (6, 'Thực tập'), (7, 'Khác')]),
         ),
         migrations.AlterField(
             model_name='jobpost',
             name='position',
-            field=models.SmallIntegerField(choices=[(1, 'Senior management'), (2, 'Middle management'), (3, 'Team leader - supervisor'), (4, 'Expert'), (5, 'Specialist - staff'), (6, 'Collaborator')]),
+            field=models.SmallIntegerField(choices=[(1, 'Quản lý cấp cao'), (2, 'Quản lý cấp trung'), (3, 'Quản lý nhóm- giám sát'), (4, 'Chuyên gia'), (5, 'Chuyên viên- nhân viên'), (6, 'Cộng tác viên')]),
         ),
         migrations.AlterField(
             model_name='jobpostnotification',
             name='position',
-            field=models.SmallIntegerField(choices=[(1, 'Senior management'), (2, 'Middle management'), (3, 'Team leader - supervisor'), (4, 'Expert'), (5, 'Specialist - staff'), (6, 'Collaborator')], null=True),
+            field=models.SmallIntegerField(choices=[(1, 'Quản lý cấp cao'), (2, 'Quản lý cấp trung'), (3, 'Quản lý nhóm- giám sát'), (4, 'Chuyên gia'), (5, 'Chuyên viên- nhân viên'), (6, 'Cộng tác viên')], null=True),
         ),
     ]

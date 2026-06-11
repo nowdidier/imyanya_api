@@ -412,7 +412,7 @@ class ResumeViewedAPIView(views.APIView):
     renderer_classes = [renderers.MyJSONRenderer]
     pagination_class = paginations.CustomPagination
 
-    # Employer view list for the current candidate
+    # danh sach luot xem cua NTD doi voi ung vien hien tai
     def get(self, request):
         user = request.user
 
@@ -441,7 +441,7 @@ class ResumeSavedViewSet(viewsets.ViewSet,
     filter_backends = [DjangoFilterBackend]
 
     def list(self, request, *args, **kwargs):
-        # Resume list saved by the employer
+        # danh sach ho so da luu cua nha tuyen dung
         user = request.user
         queryset = self.filter_queryset(self.get_queryset()
                                         .filter(company=user.company, resume__is_active=True)

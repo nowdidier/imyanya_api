@@ -28,7 +28,6 @@ services:
         limits:
           cpus: '1'
           memory: 1G
-
   redis:
     image: redis:alpine
     container_name: myjob-redis
@@ -48,7 +47,6 @@ services:
         limits:
           cpus: '0.5'
           memory: 512M
-
   backend:
     image: myjob-backend
     container_name: myjob-backend-container
@@ -80,7 +78,6 @@ services:
         limits:
           cpus: '1'
           memory: 1G
-
   celery-worker:
     image: myjob-backend
     container_name: myjob-celery-worker
@@ -111,6 +108,7 @@ services:
           memory: 512M
 
   # Ngrok to public API
+  # Domain: ngrok-url (ngrok-url.com)
   ngrok:
     image: ngrok/ngrok:latest
     container_name: myjob-ngrok-container

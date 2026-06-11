@@ -175,18 +175,18 @@ class JobPostViewSet(viewsets.ViewSet,
             print(">> BAD REQUEST >> get_job_posts_around: ", filter_serializer.errors)
             return var_res.Response(status=status.HTTP_400_BAD_REQUEST)
         filter_data = filter_serializer.data
-        # Input latitude
+        # latitude truyền vào
         lat = filter_data.get('currentLatitude')
-        # Input longitude
+        # longitude truyền vào
         lng = filter_data.get('currentLongitude')
-        # Input radius in kilometers
+        # bán kính truyền vào (đơn vị km)
         radius = filter_data.get("radius")
 
-        # Convert the input position to radians
+        # Chuyển đổi vị trí truyền vào thành radian
         lat_radian = Radians(lat)
         lng_radian = Radians(lng)
 
-        # Calculate distance and filter matching rows
+        # Tính toán khoảng cách và filter các dòng thỏa mãn
         queryset = self.filter_queryset(self.get_queryset()
                                         .filter(status=var_sys.JOB_POST_STATUS[2][0], deadline__gte=datetime.datetime.now().date()
                                                 ).annotate(

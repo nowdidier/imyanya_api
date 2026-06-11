@@ -80,8 +80,8 @@ def job_suggest_title_search(request):
                           settings.REDIS_JOB_TITLE_EXPIRE_SECONDS)
                 words = job_title_dict
 
-            # max_cost: allowed typo distance
-            # size: number of returned results
+            # max_cost: so tu duoc phep sai
+            # size: so luong ket qua tra ve
             synonyms = {
             }
             autocomplete = AutoComplete(words=words, synonyms=synonyms)
@@ -164,7 +164,7 @@ class PrivateJobPostViewSet(viewsets.ViewSet,
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
         headers = self.get_success_headers(serializer.data)
-        # Send notification to admin
+        # gui noti cho admin
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def update(self, request, *args, **kwargs):
@@ -182,7 +182,7 @@ class PrivateJobPostViewSet(viewsets.ViewSet,
             # forcibly invalidate the prefetch cache on the instance.
             instance._prefetched_objects_cache = {}
 
-        # Send an approval-required notification when status is not pending approval
+        # gui noti yeu cau duyet bai khi khac trang thai "cho duyet"
         if old_status != var_sys.JOB_POST_STATUS[0][0]:
             helper.add_post_verify_required_notifications(
                 company=user.company,
@@ -364,16 +364,29 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
                       companyId=F('job_post__company_id'),
                       companyName=F('job_post__company__company_name'),
                       companySlug=F('job_post__company__slug'),
-                      companyImageUrl=F('job_post__company__company_image_url'),
+                      companyLogoId=F('job_post__company__logo'),
                       jobPostTitle=F('job_post__job_name')) \
             .values('id', 'userId', 'fullName', 'userEmail',
-                    'companyId', "companyName", "companySlug", 'companyImageUrl',
+                    'companyId', "companyName", "companySlug", 'companyLogoId',
                     'jobPostTitle')
         page = self.paginate_queryset(queryset)
         res_data = page
-
+        
         if page is not None:
+            for item in res_data:
+                company_logo = File.objects.get(id=item['companyLogoId'])
+                if company_logo:
+                    item['companyImageUrl'] = company_logo.get_full_url()
+                else:
+                    item['companyImageUrl'] = var_sys.AVATAR_DEFAULT["COMPANY_LOGO"]
             return self.get_paginated_response(res_data)
+        
+        for item in res_data:
+            company_logo = File.objects.get(id=item['companyLogoId'])
+            if company_logo:
+                item['companyImageUrl'] = company_logo.get_full_url()
+            else:
+                item['companyImageUrl'] = var_sys.AVATAR_DEFAULT["COMPANY_LOGO"]
         return var_res.Response(res_data)
 
     def create(self, request, *args, **kwargs):
@@ -388,7 +401,7 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
         company = job_post.company
 
         domain = settings.DOMAIN_CLIENT["job_seeker"]
-        subject = f"Application confirmation: {job_post.job_name}"
+        subject = f"Xác nhận ứng tuyển: {job_post.job_name}"
         to = [user.email]
         data = {
             "full_name": user.full_name,
@@ -643,7 +656,7 @@ class JobPostNotificationViewSet(viewsets.ViewSet,
 class JobSeekerStatisticViewSet(viewsets.ViewSet):
     permission_classes = [perms_custom.IsJobSeekerUser]
 
-    # General statistics
+    # thong ke tong quan
     def general_statistics(self, request):
         user = request.user
         total_apply = JobPostActivity.objects.filter(user=user).count()
@@ -658,7 +671,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
             "totalFollow": total_follow
         })
 
-    # Count employers who viewed the resume
+    # dem so nha tuyen dung da xem ho so
     def total_view(self, request):
         user = request.user
         total_view = ResumeViewed.objects.filter(resume__user=user).aggregate(Sum('views'))
@@ -667,7 +680,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
             "totalView": total_view.get('views__sum', 0) if total_view.get('views__sum') else 0,
         })
 
-    # Activity statistics
+    # thong ke hoat dong
     def activity_statistics(self, request):
         user = request.user
 
@@ -757,7 +770,7 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
 class EmployerStatisticViewSet(viewsets.ViewSet):
     permission_classes = [perms_custom.IsEmployerUser]
 
-    # General statistics
+    # thong ke tong quan
     def general_statistics(self, request):
         user = request.user
 
@@ -775,7 +788,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "totalApply": total_apply
         })
 
-    # Recruitment chart
+    # bieu do tuyen dung
     def recruitment_statistics(self, request):
         data = request.data
         serializer = StatisticsSerializer(data=data)
@@ -814,7 +827,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
 
         return var_res.response_data(data=data_results)
 
-    # Candidate chart
+    # bieu do ung vien
     def candidate_statistics(self, request):
         user = request.user
         data = request.data
@@ -874,7 +887,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "backgroundColor2": "rgba(255, 99, 132, 0.5)"
         })
 
-    # Recruitment and candidate chart
+    # bieu do tuyen dung va ung vien
     def application_statistics(self, request):
         user = request.user
         data = request.data
@@ -909,8 +922,8 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             labels.append(label)
 
         return var_res.response_data(data={
-            "title1": "Jobs",
-            "title2": "Applications",
+            "title1": "Việc làm",
+            "title2": "Ứng tuyển",
             "labels": labels,
             "data1": data1,
             "data2": data2,
@@ -918,7 +931,7 @@ class EmployerStatisticViewSet(viewsets.ViewSet):
             "backgroundColor2": "red"
         })
 
-    # Recruitment chart by rank
+    # bieu do tuyen dung theo cap bac
     def recruitment_statistics_by_rank(self, request):
         data = request.data
         serializer = StatisticsSerializer(data=data)
