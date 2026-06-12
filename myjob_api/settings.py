@@ -18,7 +18,9 @@ from decouple import config
 import cloudinary
 import firebase_admin
 from firebase_admin import credentials
-
+import pymysql
+import platform
+pymysql.install_as_MySQLdb()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -149,22 +151,77 @@ CKEDITOR_CONFIGS = {
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 # Bo khi su dung sqlclient: mysqlclient==2.1.1
 
-DATABASES = {
-    'default': {
-        'ENGINE': config('DB_ENGINE'),
+
+# Database
+def database_config_from_url(database_url):
+    parsed = urlparse(database_url)
+    scheme = parsed.scheme.split('+', 1)[0]
+    engine_by_scheme = {
+        'postgres': 'django.db.backends.postgresql',
+        'postgresql': 'django.db.backends.postgresql',
+        'mysql': 'django.db.backends.mysql',
+    }
+
+    engine = engine_by_scheme.get(scheme)
+    if engine is None:
+        raise ImproperlyConfigured(f"Unsupported DATABASE_URL scheme: {parsed.scheme}")
+
+    database_config = {
+        'ENGINE': engine,
+        'NAME': unquote(parsed.path.lstrip('/')),
+    }
+
+    if parsed.username:
+        database_config['USER'] = unquote(parsed.username)
+    if parsed.password:
+        database_config['PASSWORD'] = unquote(parsed.password)
+    if parsed.hostname:
+        database_config['HOST'] = parsed.hostname
+    if parsed.port:
+        database_config['PORT'] = parsed.port
+
+    query_params = dict(parse_qsl(parsed.query))
+    if engine == 'django.db.backends.postgresql' and query_params.get('sslmode'):
+        database_config['OPTIONS'] = {'sslmode': query_params['sslmode']}
+    else:
+        mysql_ssl_mode = query_params.get('ssl_mode') or query_params.get('ssl-mode')
+        if engine == 'django.db.backends.mysql' and mysql_ssl_mode:
+            database_config['OPTIONS'] = {'ssl_mode': mysql_ssl_mode}
+
+    return database_config
+
+
+DATABASE_URL = config('DATABASE_URL', default='').strip()
+
+if DATABASE_URL:
+    default_database = database_config_from_url(DATABASE_URL)
+else:
+    default_database = {
+        'ENGINE': config('DB_ENGINE', default='django.db.backends.mysql'),
         'NAME': config('DB_NAME'),
         'USER': config('DB_USER'),
         'PASSWORD': config('DB_PASSWORD'),
         'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT'),
-        'OPTIONS': {
-            'ssl_mode': 'VERIFY_IDENTITY',
-            'ssl': {
-                'ca': '/etc/ssl/certs/ca-certificates.crt',
-            },
-        },
+        'PORT': config('DB_PORT', cast=int),
     }
-}
+
+DB_CA_CERT = config('DB_CA_CERT', default='').strip()
+
+if DB_CA_CERT:
+    db_ca_cert_path = Path(DB_CA_CERT)
+    if not db_ca_cert_path.is_absolute():
+        db_ca_cert_path = BASE_DIR / db_ca_cert_path
+
+    if not db_ca_cert_path.exists():
+        raise ImproperlyConfigured(f"DB_CA_CERT points to a missing file: {db_ca_cert_path}")
+
+    database_options = default_database.setdefault('OPTIONS', {})
+    if default_database['ENGINE'] == 'django.db.backends.postgresql':
+        database_options['sslrootcert'] = str(db_ca_cert_path)
+    else:
+        database_options.setdefault('ssl', {})['ca'] = str(db_ca_cert_path)
+
+DATABASES = {'default': default_database}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
