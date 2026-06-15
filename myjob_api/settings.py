@@ -13,14 +13,15 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 import os
 import json
 from datetime import datetime
-from pathlib import Path
 from decouple import config
+from pathlib import Path
+from datetime import timedelta
+from celery.schedules import crontab
+from django.utils import timezone
 import cloudinary
 import firebase_admin
 from firebase_admin import credentials
-import pymysql
-import platform
-pymysql.install_as_MySQLdb()
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -150,6 +151,9 @@ CKEDITOR_CONFIGS = {
 # Database
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 # Bo khi su dung sqlclient: mysqlclient==2.1.1
+# import pymysql
+#
+# pymysql.install_as_MySQLdb()
 
 DATABASES = {
     'default': {
@@ -272,8 +276,6 @@ SOCIAL_AUTH_FACEBOOK_PROFILE_EXTRA_PARAMS = {
 
 # GOOGLE
 # Google configuration
-SOCIAL_AUTH_GOOGLE_OAUTH2_REDIRECT_URI = DOMAIN_CLIENT['job_seeker'].rstrip('/')
-SOCIAL_AUTH_GOOGLE_OAUTH2_TOKEN_URL = 'https://accounts.google.com/o/oauth2/token'
 SOCIAL_AUTH_GOOGLE_OAUTH2_URL = 'https://accounts.google.com/o/oauth2/auth'
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config('SOCIAL_AUTH_GOOGLE_OAUTH2_KEY')
 SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config('SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET')
@@ -362,7 +364,7 @@ FIREBASE_CONFIG = {
     "storageBucket": config('FIREBASE_STORAGE_BUCKET', default=''),
     "messagingSenderId": config('FIREBASE_MESSAGING_SENDER_ID', default=''),
     "appId": config('FIREBASE_APP_ID', default=''),
-    "measurementId": config('FIREBASE_MEASUREMENT_ID', default='')
+    "databaseURL": config('FIREBASE_DATABASE_URL', default=''),
 }
 # Load Firebase credentials
 FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
@@ -371,9 +373,10 @@ if FIREBASE_CREDENTIALS_PATH and os.path.exists(FIREBASE_CREDENTIALS_PATH):
         FIREBASE_SERVER_CONFIG = json.load(f)
 else:
     FIREBASE_SERVER_CONFIG = {}
-# Initialize Firebase (skip if credentials not configured)
-if FIREBASE_SERVER_CONFIG:
-    cred = credentials.Certificate(FIREBASE_SERVER_CONFIG)
-    firebase_admin.initialize_app(cred)
+# Initialize Firebase
+cred = credentials.Certificate(FIREBASE_SERVER_CONFIG)
+firebase_admin.initialize_app(cred, {
+    'databaseURL': config('FIREBASE_DATABASE_URL', default='')
+})
 
 JSON_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'myjob_api\\')
