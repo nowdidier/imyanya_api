@@ -14,7 +14,7 @@ pymysql.install_as_MySQLdb()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-m)n0iq(0d55p5$xc7t)wmn5$9-dv8zw1a3k9nwnf#v86&mu=gt')
+SECRET_KEY = config('SECRET_KEY')
 
 APP_ENVIRONMENT = config('APP_ENV')
 
@@ -34,10 +34,12 @@ APPEND_SLASH = config('APPEND_SLASH', default=True, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=lambda v: [s.strip() for s in v.split(',')])
 CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
 
+# ── CORS ──────────────────────────────────────────────────────────────────────
+# FIX: reads its own dedicated env var (was incorrectly reading CSRF_TRUSTED_ORIGINS)
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
+CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
 CORS_ALLOW_CREDENTIALS = True
-INTERNAL_IPS = ('127.0.0.1')
+INTERNAL_IPS = ('127.0.0.1',)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -69,10 +71,13 @@ INSTALLED_APPS = [
     'corsheaders',
 ]
 
+# ── Middleware ─────────────────────────────────────────────────────────────────
+# FIX: CorsMiddleware moved to position 0 (must be before SecurityMiddleware
+#      so it can intercept preflight OPTIONS requests)
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -153,6 +158,21 @@ DATABASES = {
     }
 }
 
+# ── Security (production) ─────────────────────────────────────────────────────
+# FIX: Koyeb terminates TLS at the proxy — this header tells Django the
+#      original request was HTTPS, so request.is_secure() works correctly
+#      and OAuth redirect URI validation passes.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+# SameSite=None required when frontend and backend are on different domains
+SESSION_COOKIE_SAMESITE = 'None'
+CSRF_COOKIE_SAMESITE = 'None'
+
 # ── Auth ──────────────────────────────────────────────────────────────────────
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -207,6 +227,7 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, "myjob_api", "static")]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 CKEDITOR_UPLOAD_PATH = "uploads/"
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_REDIRECT_URL = '/'
@@ -336,7 +357,8 @@ if FIREBASE_SERVER_CONFIG:
     })
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
-REDIRECT_LOGIN_CLIENT = "dang-nhap"
+# FIX: was "dang-nhap" (Vietnamese for "login")
+REDIRECT_LOGIN_CLIENT = "login"
 
 MYJOB_AUTH = {
     "VERIFY_EMAIL_LINK_EXPIRE_SECONDS": 7200,
