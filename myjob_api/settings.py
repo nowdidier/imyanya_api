@@ -14,7 +14,7 @@ pymysql.install_as_MySQLdb()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config('SECRET_KEY', default='django-insecure-m)n0iq(0d55p5$xc7t)wmn5$9-dv8zw1a3k9nwnf#v86&mu=gt')
 
 APP_ENVIRONMENT = config('APP_ENV')
 
@@ -34,12 +34,10 @@ APPEND_SLASH = config('APPEND_SLASH', default=True, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=lambda v: [s.strip() for s in v.split(',')])
 CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
 
-# ── CORS ──────────────────────────────────────────────────────────────────────
-# FIX: reads its own dedicated env var (was incorrectly reading CSRF_TRUSTED_ORIGINS)
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
+CORS_ALLOWED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=lambda v: [s.strip() for s in v.split(',')])
 CORS_ALLOW_CREDENTIALS = True
-INTERNAL_IPS = ('127.0.0.1',)
+INTERNAL_IPS = ('127.0.0.1')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -71,13 +69,10 @@ INSTALLED_APPS = [
     'corsheaders',
 ]
 
-# ── Middleware ─────────────────────────────────────────────────────────────────
-# FIX: CorsMiddleware moved to position 0 (must be before SecurityMiddleware
-#      so it can intercept preflight OPTIONS requests)
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -357,8 +352,7 @@ if FIREBASE_SERVER_CONFIG:
     })
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
-# FIX: was "dang-nhap" (Vietnamese for "login")
-REDIRECT_LOGIN_CLIENT = "login"
+REDIRECT_LOGIN_CLIENT = "dang-nhap"
 
 MYJOB_AUTH = {
     "VERIFY_EMAIL_LINK_EXPIRE_SECONDS": 7200,
