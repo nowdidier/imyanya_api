@@ -3,6 +3,7 @@ ERROR_MESSAGES = {
     'SOCIAL_EMAIL_EXISTS': 'The email for the social account you just linked already exists. Please sign in with another account.',
     'EMAIL_REQUIRED': 'Email is required for registration',
     'INVALID_PLATFORM': 'The platform is invalid.',
+    'INVALID_ROLE': 'The account type is invalid.',
     'CONFIRM_PASSWORD_MISMATCH': 'The confirmation password is incorrect.',
     'CURRENT_PASSWORD_INCORRECT': 'The current password is incorrect.',
     'CODE_REQUIRED': 'code is required.',
@@ -14,6 +15,7 @@ ERROR_MESSAGES = {
     'COMPANY_TAX_CODE_EXISTS': 'Company tax code already exists.',
     'INVALID_EMAIL': 'Email is invalid.',
     'ACCOUNT_DISABLED': 'Your account has been disabled. Please contact our customer support team. ',
+    'EMAIL_VERIFICATION_REQUIRED': 'Please verify your email address before signing in.',
     'INCORRECT_PASSWORD': 'The password is incorrect.',
     'LOGIN_ERROR': 'An error occurred during login.',
     'ACCOUNT_DEACTIVATED': 'The account for this email has been disabled or no longer exists. Please contact our customer support team for assistance.',
@@ -21,6 +23,7 @@ ERROR_MESSAGES = {
     'EMAIL_VERIFICATION_EXPIRED': 'Sorry, this email verification link has expired.',
     'PASSWORD_RESET_EMAIL_COOLDOWN': 'You recently requested a password reset email. Please check your inbox or wait 2 minutes before trying again.',
     'EMAIL_NOT_REGISTERED': 'This email has not been used yet. Please register to join MyJob.',
+    'EMAIL_VERIFICATION_SEND_FAILED': 'We could not send the verification email right now. Please try again in a moment.',
     'INVALID_PASSWORD_RESET_LINK': 'Sorry, this password reset confirmation link appears to be invalid.',
     'PASSWORD_RESET_LINK_EXPIRED': 'Sorry, this password reset confirmation link has expired.',
     'INVALID_PASSWORD_RESET_CODE': 'The password reset confirmation code is invalid.',
@@ -41,6 +44,8 @@ ERROR_MESSAGES = {
 # Success Messages
 SUCCESS_MESSAGES = {
     'EMAIL_VERIFIED': 'Email has been verified.',
+    'EMAIL_ALREADY_VERIFIED': 'This email address is already verified. You can log in now.',
+    'VERIFICATION_EMAIL_SENT': 'Verification email has been sent.',
     'NOTIFICATION_DELETED': 'Notification has been deleted.',
     'CHANGES_SAVED': 'Changes have been saved.',
 }

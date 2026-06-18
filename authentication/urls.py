@@ -11,6 +11,7 @@ urlpatterns = [
     path('', include('drf_social_oauth2.urls', namespace='drf')),
     path('email-exists/', views.check_email_exists),
     path('check-creds/', views.check_creds),
+    path('resend-verification-email/', views.resend_verification_email),
 
     path('active-email/<str:encoded_data>/<str:token>/', views.user_active),
 

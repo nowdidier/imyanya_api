@@ -22,6 +22,23 @@ class CheckCredsSerializer(serializers.Serializer):
                                      allow_null=True, allow_blank=True)
 
 
+class ResendVerificationEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True, max_length=100)
+    roleName = serializers.CharField(required=True, max_length=10)
+    platform = serializers.CharField(required=True, max_length=3)
+
+    def validate_roleName(self, role_name):
+        valid_roles = [var_sys.JOB_SEEKER, var_sys.EMPLOYER]
+        if role_name not in valid_roles:
+            raise serializers.ValidationError(ERROR_MESSAGES['INVALID_ROLE'])
+        return role_name
+
+    def validate_platform(self, platform):
+        if platform not in ["WEB", "APP"]:
+            raise serializers.ValidationError(ERROR_MESSAGES['INVALID_PLATFORM'])
+        return platform
+
+
 class ForgotPasswordSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True, max_length=100)
     platform = serializers.CharField(required=True)

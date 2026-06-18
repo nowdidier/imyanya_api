@@ -28,6 +28,7 @@ from .tokens_custom import email_verification_token
 from .models import User, ForgotPasswordToken
 from .serializers import (
     CheckCredsSerializer,
+    ResendVerificationEmailSerializer,
     ForgotPasswordSerializer,
     UpdatePasswordSerializer,
     ResetPasswordSerializer,
@@ -72,6 +73,10 @@ class CustomTokenView(TokenView):
                     "errorMessage": [ERROR_MESSAGES["INVALID_EMAIL"]]
                 })
             if not user.is_active:
+                if not user.is_verify_email:
+                    return response_data(status=stt, errors={
+                        "errorMessage": [ERROR_MESSAGES["EMAIL_VERIFICATION_REQUIRED"]]
+                    })
                 return response_data(status=stt, errors={
                     "errorMessage": [ERROR_MESSAGES["ACCOUNT_DISABLED"]]
                 })
@@ -217,7 +222,7 @@ def check_creds(request):
     if not check_creds_serializer.is_valid():
         return response_data(status=status.HTTP_400_BAD_REQUEST, errors=check_creds_serializer.errors)
 
-    serializer_data = check_creds_serializer.data
+    serializer_data = check_creds_serializer.validated_data
 
     email = serializer_data["email"]
     role_name = serializer_data.get("roleName", None)
@@ -230,10 +235,50 @@ def check_creds(request):
     if user.exists():
         user = user.first()
         res_data["exists"] = True
+        res_data["roleName"] = user.role_name
+        res_data["isActive"] = user.is_active
         if user.is_verify_email:
             res_data["email_verified"] = True
 
     return response_data(data=res_data)
+
+
+@api_view(http_method_names=["POST"])
+def resend_verification_email(request):
+    serializer = ResendVerificationEmailSerializer(data=request.data)
+    if not serializer.is_valid():
+        return response_data(status=status.HTTP_400_BAD_REQUEST, errors=serializer.errors)
+
+    email = serializer.validated_data["email"]
+    role_name = serializer.validated_data["roleName"]
+    platform = serializer.validated_data["platform"]
+
+    user = User.objects.filter(email__iexact=email, role_name=role_name).first()
+    if not user:
+        return response_data(status=status.HTTP_400_BAD_REQUEST, errors={
+            "email": [ERROR_MESSAGES["EMAIL_NOT_REGISTERED"]]
+        })
+
+    if user.is_verify_email:
+        return response_data(status=status.HTTP_200_OK, data={
+            "email": user.email,
+            "roleName": user.role_name,
+            "alreadyVerified": True,
+            "message": SUCCESS_MESSAGES["EMAIL_ALREADY_VERIFIED"],
+        })
+
+    email_sent = helper.send_email_verify_email(request=request, user=user, platform=platform)
+    if not email_sent:
+        return response_data(status=status.HTTP_500_INTERNAL_SERVER_ERROR, errors={
+            "errorMessage": [ERROR_MESSAGES["EMAIL_VERIFICATION_SEND_FAILED"]]
+        })
+
+    return response_data(status=status.HTTP_200_OK, data={
+        "email": user.email,
+        "roleName": user.role_name,
+        "emailSent": True,
+        "message": SUCCESS_MESSAGES["VERIFICATION_EMAIL_SENT"],
+    })
 
 
 @api_view(http_method_names=["GET"])
@@ -544,13 +589,20 @@ def employer_register(request):
     try:
         user = serializer.save()
         platform = serializer.validated_data.get("platform")
+        email_sent = False
         if user:
-            helper.send_email_verify_email(request, user,
-                                           platform=platform)
+            email_sent = helper.send_email_verify_email(request, user,
+                                                        platform=platform)
+        else:
+            return response_data(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     except Exception as ex:
         helper.print_log_error("employer_register", ex)
         return response_data(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return response_data(status=status.HTTP_201_CREATED)
+    return response_data(status=status.HTTP_201_CREATED, data={
+        "email": user.email,
+        "roleName": user.role_name,
+        "emailSent": email_sent,
+    })
 
 
 @api_view(http_method_names=['post'])
@@ -563,13 +615,20 @@ def job_seeker_register(request):
     try:
         user = serializer.save()
         platform = serializer.validated_data.get("platform")
+        email_sent = False
         if user:
-            helper.send_email_verify_email(request=request, user=user,
-                                           platform=platform)
+            email_sent = helper.send_email_verify_email(request=request, user=user,
+                                                        platform=platform)
+        else:
+            return response_data(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     except Exception as ex:
         helper.print_log_error("job_seeker_register", ex)
         return response_data(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return response_data(status=status.HTTP_201_CREATED)
+    return response_data(status=status.HTTP_201_CREATED, data={
+        "email": user.email,
+        "roleName": user.role_name,
+        "emailSent": email_sent,
+    })
 
 
 @api_view(http_method_names=["GET"])

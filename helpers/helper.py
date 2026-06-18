@@ -71,8 +71,16 @@ def send_email_verify_email(request, user, platform):
         "confirm_email_deeplink": confirm_email_deeplink
     }
 
-    # send mail verify
-    queue_mail.send_email_verify_email_task.delay(to=[user.email], data=data)
+    try:
+        if getattr(settings, "AUTH_EMAIL_SEND_ASYNC", False):
+            queue_mail.send_email_verify_email_task.delay(to=[user.email], data=data)
+            return True
+
+        result = queue_mail.send_email_verify_email_task(to=[user.email], data=data)
+        return "successfully" in str(result).lower()
+    except Exception as ex:
+        print_log_error("send_email_verify_email", ex)
+        return False
 
 
 def send_email_reply_to_job_seeker(to, subject, data):

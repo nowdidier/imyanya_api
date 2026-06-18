@@ -1,4 +1,5 @@
 import os
+import ssl
 import json
 import base64
 import platform
@@ -9,6 +10,7 @@ import cloudinary
 import firebase_admin
 from firebase_admin import credentials
 import pymysql
+import ssl
 
 pymysql.install_as_MySQLdb()
 
@@ -235,8 +237,12 @@ SERVICE_REDIS_PASSWORD = config('SERVICE_REDIS_PASSWORD')
 SERVICE_REDIS_DB = config('SERVICE_REDIS_DB', cast=int)
 
 # ── Celery ────────────────────────────────────────────────────────────────────
+# ── Celery ────────────────────────────────────────────────────────────────────
 CELERY_BROKER_URL = f"rediss://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
 CELERY_RESULT_BACKEND = f"rediss://{SERVICE_REDIS_USERNAME}:{SERVICE_REDIS_PASSWORD}@{SERVICE_REDIS_HOST}:{SERVICE_REDIS_PORT}/{SERVICE_REDIS_DB}"
+CELERY_BROKER_USE_SSL = {'ssl_cert_reqs': ssl.CERT_REQUIRED}
+CELERY_REDIS_BACKEND_USE_SSL = {'ssl_cert_reqs': ssl.CERT_REQUIRED}
+CELERY_ACCEPT_CONTENT = ['application/json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_ACCEPT_CONTENT = ['json']
@@ -359,6 +365,8 @@ MYJOB_AUTH = {
     "RESET_PASSWORD_EXPIRE_SECONDS": 7200,
     "TIME_REQUIRED_FORGOT_PASSWORD": 120,
 }
+
+AUTH_EMAIL_SEND_ASYNC = config('AUTH_EMAIL_SEND_ASYNC', default=False, cast=bool)
 
 REDIS_JOB_TITLE_EXPIRE_SECONDS = 14400
 
