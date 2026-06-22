@@ -352,7 +352,7 @@ class ResumeViewSet(viewsets.ViewSet,
             company = user.company
             helper.add_employer_viewed_resume_notifications(
                 company.company_name,
-                "Viewed your profile",
+                "Đã xem hồ sơ của bạn",
                 company.logo.get_full_url(
                 ) if company.logo else var_sys.AVATAR_DEFAULT["COMPANY_LOGO"],
                 self.get_object().user_id

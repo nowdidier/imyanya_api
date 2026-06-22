@@ -6,8 +6,8 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('common', '0004_alter_file_table'),
-    ]
+      ('common', '0003_file'), 
+            ]
 
     operations = [
         migrations.AddField(

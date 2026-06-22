@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('authentication', '0005_remove_user_avatar_public_id_remove_user_avatar_url_and_more'),
+        ('authentication', '0001_initial'),
     ]
 
     operations = [

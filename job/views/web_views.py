@@ -65,10 +65,10 @@ def job_suggest_title_search(request):
             cache = redis_service.redis_service
             job_title_str = cache.get(job_title_key)
             if job_title_str:
-                print("Exists => get from Redis")
+                print("Đã tồn tại => get từ Redis")
                 words = json.loads(job_title_str)
             else:
-                print("Does not exist => set in Redis")
+                print("Chưa tồn tại => set vào Redis")
                 job_title_list = JobPost.objects.filter(status=var_sys.JOB_POST_STATUS[2][0],
                                                         deadline__gte=datetime.datetime.now().date()) \
                     .values_list("job_name", flat=True)
@@ -364,29 +364,16 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
                       companyId=F('job_post__company_id'),
                       companyName=F('job_post__company__company_name'),
                       companySlug=F('job_post__company__slug'),
-                      companyLogoId=F('job_post__company__logo'),
+                      companyImageUrl=F('job_post__company__company_image_url'),
                       jobPostTitle=F('job_post__job_name')) \
             .values('id', 'userId', 'fullName', 'userEmail',
-                    'companyId', "companyName", "companySlug", 'companyLogoId',
+                    'companyId', "companyName", "companySlug", 'companyImageUrl',
                     'jobPostTitle')
         page = self.paginate_queryset(queryset)
         res_data = page
-        
+
         if page is not None:
-            for item in res_data:
-                company_logo = File.objects.get(id=item['companyLogoId'])
-                if company_logo:
-                    item['companyImageUrl'] = company_logo.get_full_url()
-                else:
-                    item['companyImageUrl'] = var_sys.AVATAR_DEFAULT["COMPANY_LOGO"]
             return self.get_paginated_response(res_data)
-        
-        for item in res_data:
-            company_logo = File.objects.get(id=item['companyLogoId'])
-            if company_logo:
-                item['companyImageUrl'] = company_logo.get_full_url()
-            else:
-                item['companyImageUrl'] = var_sys.AVATAR_DEFAULT["COMPANY_LOGO"]
         return var_res.Response(res_data)
 
     def create(self, request, *args, **kwargs):
@@ -728,9 +715,9 @@ class JobSeekerStatisticViewSet(viewsets.ViewSet):
         data1 = []
         data2 = []
         data3 = []
-        title1 = "Applied jobs"
-        title2 = "Saved jobs"
-        title3 = "Followed companies"
+        title1 = "Việc đã ứng tuyển"
+        title2 = "Việc đã lưu"
+        title3 = "Công ty đang theo dõi"
         date_range = pd.date_range(start=first_day_of_month_no_utc, end=last_day_of_month_no_utc,
                                    freq='M', normalize=True)
         for date in date_range:

@@ -235,7 +235,7 @@ class JobSeekerJobPostActivityViewSet(viewsets.ViewSet,
         company = job_post.company
 
         domain = settings.DOMAIN_CLIENT["job_seeker"]
-        subject = f"Application confirmation: {job_post.job_name}"
+        subject = f"Xác nhận ứng tuyển: {job_post.job_name}"
         to = [user.email]
         data = {
             "full_name": user.full_name,
