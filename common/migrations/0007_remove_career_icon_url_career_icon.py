@@ -4,6 +4,90 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 
+def _column_exists(cursor, table, column):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND COLUMN_NAME = %s
+        """,
+        [table, column],
+    )
+    return cursor.fetchone() is not None
+
+
+def _index_exists(cursor, table, index_name):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND INDEX_NAME = %s
+        """,
+        [table, index_name],
+    )
+    return cursor.fetchone() is not None
+
+
+def _fk_exists(cursor, table, column, ref_table):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.KEY_COLUMN_USAGE
+        WHERE CONSTRAINT_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND COLUMN_NAME = %s
+          AND REFERENCED_TABLE_NAME = %s
+        """,
+        [table, column, ref_table],
+    )
+    return cursor.fetchone() is not None
+
+
+def forwards(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        if not _column_exists(cursor, 'myjob_common_career', 'icon_id'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` ADD COLUMN `icon_id` bigint NULL"
+            )
+
+        if not _fk_exists(cursor, 'myjob_common_career', 'icon_id', 'myjob_files'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` "
+                "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_fk_myjob_files_id` "
+                "FOREIGN KEY (`icon_id`) REFERENCES `myjob_files`(`id`)"
+            )
+
+        if not _index_exists(cursor, 'myjob_common_career', 'myjob_common_career_icon_id_9f629623_uniq'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` "
+                "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_uniq` UNIQUE (`icon_id`)"
+            )
+
+
+def backwards(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        if _index_exists(cursor, 'myjob_common_career', 'myjob_common_career_icon_id_9f629623_uniq'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` "
+                "DROP INDEX `myjob_common_career_icon_id_9f629623_uniq`"
+            )
+
+        if _fk_exists(cursor, 'myjob_common_career', 'icon_id', 'myjob_files'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` "
+                "DROP FOREIGN KEY `myjob_common_career_icon_id_9f629623_fk_myjob_files_id`"
+            )
+
+        if _column_exists(cursor, 'myjob_common_career', 'icon_id'):
+            cursor.execute(
+                "ALTER TABLE `myjob_common_career` DROP COLUMN `icon_id`"
+            )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -11,13 +95,16 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RemoveField(
-            model_name='career',
-            name='icon_url',
-        ),
-        migrations.AddField(
-            model_name='career',
-            name='icon',
-            field=models.OneToOneField(null=True, on_delete=django.db.models.deletion.SET_NULL, to='common.file'),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(forwards, backwards),
+            ],
+            state_operations=[
+                migrations.AddField(
+                    model_name='career',
+                    name='icon',
+                    field=models.OneToOneField(null=True, on_delete=django.db.models.deletion.SET_NULL, to='common.file'),
+                ),
+            ],
         ),
     ]
