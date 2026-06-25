@@ -36,12 +36,16 @@ AVATAR_DEFAULT = {
 }
 
 COMPANY_INFO = {
-    "DARK_LOGO_LINK": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['system']}job_dark_logo.png",
-    "LIGHT_LOGO_LINK": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['system']}myjob_light_logo.png",
-    "EMAIL": "myjob.support@gmail.com",
-    "PHONE": "0888-425-094",
-    "ADDRESS": "1242 QL1A, Tân Tạo A, Bình Tân, TP. Hồ Chí Minh",
-    "WORK_TIME": "8:00 - 17:30 (Thứ 2 - Thứ 6)",
+    "DARK_LOGO_LINK": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['system']}imyanya_dark_logo.png",
+    "LIGHT_LOGO_LINK": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['system']}imyanya_light_logo.png",
+
+    "EMAIL": "support@imyanya.rw",
+    "PHONE": "+250 78 96 90 247",
+
+    "ADDRESS": "Kigali, Rwanda",
+
+    "WORK_TIME": "Available 24/7",
+
     "MY_COMPANY_NAME": settings.COMPANY_NAME
 }
 
@@ -90,15 +94,14 @@ CHATBOT_ICONS = {
     "common_social_instagram": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['icons']}common_social_instagram.png",
     "common_privacy_policy": f"{settings.CLOUDINARY_PATH.format('1')}{settings.CLOUDINARY_DIRECTORY['icons']}common_privacy_policy.png"
 }
-
 SOCIAL_MEDIA_LINKS = {
-    "facebook": "https://www.facebook.com/bkhuy/",
-    "linkedin": "https://www.linkedin.com/in/huy-khanh-10041b20b/",
-    "youtube": "https://www.youtube.com/channel/UCn49BvcP1w1mamaOSGTKVZw",
-    "instagram": "https://www.instagram.com/huy.buikhanh_/",
-    "github": "https://github.com/BuiKhanhHuy",
-    "tiktok": "https://www.tiktok.com/@khanhhuy_27?_t=ZS-8vSsKoClLBB&_r=1",
-    "twitter": "",
+    "facebook": "https://www.facebook.com/profile.php?id=61560204704738",
+    "linkedin": "https://www.linkedin.com/company/imyanya/",
+    "youtube": "https://www.youtube.com/@imyanyarw",
+    "instagram": "https://www.instagram.com/imyanya.rw/",
+    "github": "",
+    "tiktok": "",
+    "twitter": "https://x.com/imyanya_rw",
     "telegram": "",
 }
 
