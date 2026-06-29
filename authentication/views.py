@@ -1,4 +1,4 @@
-import json
+﻿import json
 import datetime
 import pytz
 import requests
@@ -112,19 +112,19 @@ class CustomConvertTokenView(ConvertTokenView):
             )
             # Check response status
             if response.status_code != 200:
-                raise BadRequest("Xác thực thất bại")
-                
+                helper.print_log_error("get_google_access_token", "status=" + str(response.status_code) + " body=" + response.text)
+                raise BadRequest("Authentication failed: " + response.text)
             # Parse response JSON
             response_data = response.json()
             access_token = response_data.get('access_token')
             
             if not access_token:
-                raise BadRequest('Xác thực thất bại')
+                raise BadRequest('Authentication failed')
                 
             return access_token
         except Exception as ex:
             helper.print_log_error("get_google_access_token", ex)
-            raise BadRequest('Xác thực thất bại')
+            raise BadRequest('Authentication failed')
     
     def post(self, request, *args, **kwargs):
         try:
@@ -338,7 +338,7 @@ def user_active(request, encoded_data, token):
 
         # add notification welcome
         helper.add_system_notifications(
-            "Chào mừng bạn!",
+            "Welcome!",
             noti_title,
             [user.id]
         )
