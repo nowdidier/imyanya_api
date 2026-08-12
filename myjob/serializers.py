@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import (
-    Feedback
+    Feedback,
+    Banner
 )
 from authentication import serializers as auth_serializers
 
