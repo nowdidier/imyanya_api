@@ -66,7 +66,7 @@ class BannerSerializer(serializers.ModelSerializer):
         return None
 
     class Meta:
-        model = Feedback
+        model = Banner
         fields = ('id', 'imageUrl', 'imageMobileUrl',
                   'buttonText', 'description',
                   'buttonLink', 'isShowButton',

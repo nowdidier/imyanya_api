@@ -23,7 +23,9 @@ class UserManager(BaseUserManager):
         if full_name is None:
             raise ValueError(self.invalid_full_name_message)
 
-        user = self.model(email=self.normalize_email(email), full_name=full_name, **extra_fields)
+        # Store emails in lowercase so sign in / reset flows are case-insensitive
+        email = email.strip().lower()
+        user = self.model(email=email, full_name=full_name, **extra_fields)
         user.set_password(password)
         user.save()
 

@@ -44,8 +44,22 @@ class CustomTokenView(TokenView):
     def post(self, request, *args, **kwargs):
         mutable_data = request.data.copy()
         role_name_input = mutable_data.get("role_name", None)
-        if mutable_data["grant_type"] == "password" and not role_name_input:
-            return response_data(status=status.HTTP_400_BAD_REQUEST)
+        grant_type = mutable_data.get("grant_type", "")
+
+        if grant_type == "password":
+            if not role_name_input:
+                return response_data(status=status.HTTP_400_BAD_REQUEST)
+
+            # Email is case-insensitive. OAuth2 core validates the username
+            # with an exact match, so resolve the canonical (stored) email
+            # here to let users sign in regardless of letter case.
+            username_input = mutable_data.get("username", "")
+            if username_input:
+                canonical_user = User.objects.filter(email__iexact=username_input.strip()).first()
+                if canonical_user is not None:
+                    mutable_data["username"] = canonical_user.email
+                else:
+                    mutable_data["username"] = username_input.strip().lower()
 
         request._request.POST = request._request.POST.copy()
         for key, value in mutable_data.items():
@@ -67,7 +81,7 @@ class CustomTokenView(TokenView):
             email = mutable_data.get("username", None)
             password = mutable_data.get("password", "")
 
-            user = User.objects.filter(email=email).first()
+            user = User.objects.filter(email__iexact=email).first()
             if not user:
                 return response_data(status=stt, errors={
                     "errorMessage": [ERROR_MESSAGES["INVALID_EMAIL"]]
@@ -185,7 +199,7 @@ class CustomRevokeTokenView(RevokeTokenView):
                 .filter(user=request.user, provider=backend).first()
             if social_auth_usersocialauth:
                 extra_data = social_auth_usersocialauth.extra_data
-                if extra_data["expires"] is None:
+                if extra_data.get("expires") is None:
                     social_access_token = extra_data["access_token"]
                     if backend == "facebook":
                         self.facebook_revoke_token(social_access_token)
@@ -227,7 +241,7 @@ def check_creds(request):
     email = serializer_data["email"]
     role_name = serializer_data.get("roleName", None)
 
-    user = User.objects.filter(email__iexact=email)
+    user = User.objects.filter(email__iexact=email.strip())
     if role_name is not None:
         user = user.filter(role_name=role_name)
 
@@ -373,7 +387,7 @@ def forgot_password(request):
     email = forgot_password_serializer.validated_data.get("email")
     platform = forgot_password_serializer.validated_data.get("platform")
 
-    user = User.objects.filter(email=email).first()
+    user = User.objects.filter(email__iexact=email).first()
     if user:
         try:
             now = datetime.datetime.now()

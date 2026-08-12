@@ -14,7 +14,7 @@ def custom_social_user(strategy, details, user=None, *args, **kwargs):
     email = details.get('email')
     if email:
         try:
-            user = User.objects.get(email=email)
+            user = User.objects.get(email__iexact=email)
             # check if the current user is an employer or not
             if user.role_name == var_sys.EMPLOYER:
                 raise BadRequest(ERROR_MESSAGES['SOCIAL_EMAIL_EXISTS'])
@@ -35,8 +35,8 @@ def custom_create_user(strategy, backend, user=None, *args, **kwargs):
     if user:
         return {'is_new': False}
 
-    full_name = kwargs.get('response').get('name')
-    email = kwargs.get('response').get('email')
+    full_name = (kwargs.get('response') or {}).get('name')
+    email = (kwargs.get('response') or {}).get('email')
 
     if not email:
         raise Exception(ERROR_MESSAGES['EMAIL_REQUIRED'])

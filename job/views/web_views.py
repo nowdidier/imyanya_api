@@ -260,7 +260,7 @@ class JobPostViewSet(viewsets.ViewSet,
             serializer = self.get_serializer(page, many=True, fields=[
                 'id', 'slug', 'companyDict', "salaryMin", "salaryMax",
                 'jobName', 'isHot', 'isUrgent', 'salary', 'city', 'deadline',
-                'locationDict'
+                'locationDict', 'jobDescription'
             ])
             return self.get_paginated_response(serializer.data)
 

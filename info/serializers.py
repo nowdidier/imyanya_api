@@ -268,7 +268,9 @@ class CompanySerializer(serializers.ModelSerializer):
                 return instance
         except Exception as ex:
             helper.print_log_error("update company", ex)
-            return None
+            # Return the (unmodified) instance so callers can still
+            # serialize it instead of crashing on None
+            return instance
 
 
 class CompanyFollowedSerializer(serializers.ModelSerializer):
@@ -597,7 +599,7 @@ class ResumeSerializer(serializers.ModelSerializer):
         request = self.context.get('request', None)
         if request is None:
             return None
-        company = request.user.company
+        company = getattr(request.user, 'company', None)
         if not company:
             return None
         resume_viewed = ResumeViewed.objects.filter(
@@ -927,22 +929,25 @@ class ResumeSavedSerializer(serializers.ModelSerializer):
 
 
 class ResumeSavedExportSerializer(serializers.ModelSerializer):
-    title = serializers.PrimaryKeyRelatedField(
-        source="resume.title", read_only=True)
-    fullName = serializers.PrimaryKeyRelatedField(
-        source="resume.user.full_name", read_only=True)
-    email = serializers.PrimaryKeyRelatedField(
-        source="resume.user.email", read_only=True)
-    phone = serializers.PrimaryKeyRelatedField(
-        source="resume.job_seeker_profile.phone", read_only=True)
-    gender = serializers.PrimaryKeyRelatedField(
-        source="resume.job_seeker_profile.gender", read_only=True)
-
-    birthday = serializers.PrimaryKeyRelatedField(
-        source="resume.job_seeker_profile.birthday", read_only=True)
-    address = serializers.PrimaryKeyRelatedField(
-        source="resume.job_seeker_profile.location.city.name", read_only=True)
+    title = serializers.CharField(source="resume.title", read_only=True)
+    fullName = serializers.CharField(source="resume.user.full_name", read_only=True)
+    email = serializers.CharField(source="resume.user.email", read_only=True)
+    phone = serializers.CharField(
+        source="resume.job_seeker_profile.phone", read_only=True, default="")
+    gender = serializers.CharField(
+        source="resume.job_seeker_profile.gender", read_only=True, default="")
+    birthday = serializers.DateField(
+        source="resume.job_seeker_profile.birthday", read_only=True, default=None)
+    address = serializers.SerializerMethodField(method_name="get_address", read_only=True)
     createAt = serializers.DateTimeField(source='create_at', read_only=True)
+
+    def get_address(self, resume_saved):
+        profile = resume_saved.resume.job_seeker_profile
+        if profile and profile.location:
+            city = profile.location.city
+            if city:
+                return city.name
+        return ""
 
     def __init__(self, *args, **kwargs):
         fields = kwargs.pop('fields', None)
@@ -1262,7 +1267,7 @@ class ResumeDetailSerializer(serializers.ModelSerializer):
         request = self.context.get('request', None)
         if request is None:
             return None
-        company = request.user.company
+        company = getattr(request.user, 'company', None)
         if not company:
             return None
         resume_viewed = ResumeViewed.objects.filter(
@@ -1276,7 +1281,7 @@ class ResumeDetailSerializer(serializers.ModelSerializer):
         request = self.context.get('request', None)
         if request is None:
             return False
-        company = request.user.company
+        company = getattr(request.user, 'company', None)
         if not company:
             return False
 

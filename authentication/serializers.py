@@ -243,7 +243,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_job_seeker_profile(self, user):
         if user.role_name == var_sys.JOB_SEEKER:
-            job_seeker_profile = user.job_seeker_profile
+            job_seeker_profile = getattr(user, 'job_seeker_profile', None)
+            if job_seeker_profile is None:
+                return None
             return {
                 "id": job_seeker_profile.id,
                 "phone": job_seeker_profile.phone
@@ -252,7 +254,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_company(self, user):
         if user.role_name == var_sys.EMPLOYER:
-            company = user.company
+            company = getattr(user, 'company', None)
+            if company is None:
+                return None
             company_logo = company.logo
             company_logo_url = company_logo.get_full_url() if company_logo else var_sys.AVATAR_DEFAULT["COMPANY_LOGO"]
 
@@ -332,8 +336,9 @@ class AvatarSerializer(serializers.ModelSerializer):
                     queue_auth.update_avatar.delay(user.id, user.avatar.get_full_url())
             
             return user
-        except:
-            return None
+        except Exception as ex:
+            helper.print_log_error("avatar update", ex)
+            raise
 
     class Meta:
         model = User
