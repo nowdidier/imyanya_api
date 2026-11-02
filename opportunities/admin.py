@@ -6,8 +6,6 @@ from myjob_api.admin import custom_admin_site
 from .models import Opportunity, OpportunitySource, ScanRun
 from .publishing import publish_opportunity
 from .tasks import scan_source_task
-
-
 class OpportunitySourceAdmin(admin.ModelAdmin):
     list_display = (
         "name",
