@@ -16,6 +16,7 @@ from configs import paginations, renderers
 
 from .models import Opportunity, OpportunitySource, ScanRun
 from .pipeline import scan_source
+from .services.scanner import find_live_campaign_lock, run_scheduled_scan
 from .publishing import publish_opportunity
 from .serializers import (
     OpportunitySerializer,
@@ -59,7 +60,6 @@ def queue_source_scan(source):
             "runId": run.id,
             "warning": f"Celery was unavailable; the scan ran synchronously: {error}",
         }
-
 
 class OpportunitySourceViewSet(
     StaffAPIViewMixin,
@@ -197,47 +197,162 @@ class StatsAPIView(StaffAPIViewMixin, APIView):
         )
 
 
-class CronScanAPIView(APIView):
+class AutomationScanAPIView(APIView):
+    """Token-protected scan trigger for external schedulers (GitHub Actions).
+
+    Accepts a Bearer token (or X-Automation-Token / X-Cron-Token header)
+    matched against OPPORTUNITY_AUTOMATION_TOKEN / OPPORTUNITY_CRON_TOKEN.
+
+    Body (all optional, JSON):
+        {"dry_run": bool, "sync": bool, "max_items": int}
+
+    Default behaviour enqueues the scan on Celery and answers 202. When
+    Celery is unavailable -- or when "sync" is requested -- the scan runs
+    inline behind the database-backed campaign lock so at most one scan
+    ever runs at a time.
+    """
+
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
     renderer_classes = [renderers.MyJSONRenderer]
 
-    def post(self, request):
-        configured_token = getattr(settings, "OPPORTUNITY_CRON_TOKEN", "")
-        provided_token = request.headers.get("X-Cron-Token", "")
-        authorization = request.headers.get("Authorization", "")
-        if authorization.lower().startswith("bearer "):
-            provided_token = authorization[7:].strip()
-
-        if not configured_token:
-            return Response(
-                {"detail": "OPPORTUNITY_CRON_TOKEN is not configured."},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    def _authorized(self, request):
+        configured_tokens = [
+            token
+            for token in (
+                getattr(settings, "OPPORTUNITY_AUTOMATION_TOKEN", ""),
+                getattr(settings, "OPPORTUNITY_CRON_TOKEN", ""),
             )
-        if not provided_token or not secrets.compare_digest(
-            configured_token, provided_token
-        ):
+            if token
+        ]
+        if not configured_tokens:
+            return False, "OPPORTUNITY_AUTOMATION_TOKEN is not configured."
+
+        authorization = request.headers.get("Authorization", "")
+        provided_tokens = [
+            request.headers.get("X-Automation-Token", ""),
+            request.headers.get("X-Cron-Token", ""),
+        ]
+        if authorization.lower().startswith("bearer "):
+            provided_tokens.insert(0, authorization[7:].strip())
+
+        for provided in provided_tokens:
+            if not provided:
+                continue
+            for configured in configured_tokens:
+                if secrets.compare_digest(configured, provided):
+                    return True, None
+        return False, "Invalid automation token."
+
+    def _payload(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        return {
+            "dry_run": bool(data.get("dry_run", False)),
+            "sync": bool(data.get("sync", False)),
+            "max_items": max(int(data.get("max_items") or 0), 0) or None,
+        }
+
+    def _recent_stats(self):
+        from .services.scanner import recent_run_stats
+
+        stats = recent_run_stats()
+        return {key: stats[key] for key in
+                ("discovered", "created", "published", "duplicates",
+                 "rejected", "errors")}
+
+    def post(self, request):
+        allowed, error = self._authorized(request)
+        if not allowed:
+            if "not configured" in (error or ""):
+                return Response(
+                    {"detail": error},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
             return Response(
-                {"detail": "Invalid cron token."},
+                {"detail": error},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        try:
-            task = scan_all_sources.delay(trigger=ScanRun.Trigger.CRON)
+        options = self._payload(request)
+
+        live = find_live_campaign_lock()
+        if live is not None:
             return Response(
-                {"queued": True, "taskId": task.id},
+                self._scan_response(
+                    success=True,
+                    message="A scan is already running; no new scan queued.",
+                    queued=False,
+                    dry_run=options["dry_run"],
+                    already_running=True,
+                    results=self._recent_stats(),
+                ),
                 status=status.HTTP_202_ACCEPTED,
             )
-        except Exception as error:
-            runs = []
-            for source in OpportunitySource.objects.filter(is_enabled=True):
-                run = scan_source(source, trigger=ScanRun.Trigger.CRON)
-                runs.append({"source": source.slug, "runId": run.id})
-            return Response(
-                {
-                    "queued": False,
-                    "runs": runs,
-                    "warning": f"Celery was unavailable; scans ran synchronously: {error}",
-                },
-                status=status.HTTP_202_ACCEPTED,
-            )
+
+        if not options["sync"]:
+            try:
+                task = scan_all_sources.delay(
+                    trigger=ScanRun.Trigger.CRON,
+                    dry_run=options["dry_run"],
+                    max_items=options["max_items"],
+                )
+                return Response(
+                    self._scan_response(
+                        success=True,
+                        message="Scan queued; results appear in Scan runs.",
+                        queued=True,
+                        dry_run=options["dry_run"],
+                        already_running=False,
+                        results=self._recent_stats(),
+                        extra={"taskId": task.id},
+                    ),
+                    status=status.HTTP_202_ACCEPTED,
+                )
+            except Exception as error:
+                request._automation_fallback_reason = str(error)
+
+        campaign, results = run_scheduled_scan(
+            trigger=ScanRun.Trigger.CRON,
+            dry_run=options["dry_run"],
+            max_items=options["max_items"],
+        )
+        success = bool(results.get("success"))
+        message = (
+            "Scan completed." if success else "Scan failed; check Scan runs for details."
+        )
+        return Response(
+            self._scan_response(
+                success=success,
+                message=message,
+                queued=False,
+                dry_run=options["dry_run"],
+                already_running=False,
+                results=results,
+                extra={"campaignRunId": campaign.pk if campaign else None},
+            ),
+            status=status.HTTP_200_OK if success else status.HTTP_502_BAD_GATEWAY,
+        )
+
+    def _scan_response(self, success, message, queued, dry_run, already_running, results, extra=None):
+        payload = {
+            "success": success,
+            "message": message,
+            "queued": queued,
+            "dryRun": dry_run,
+            "alreadyRunning": already_running,
+            "results": {
+                key: results.get(key, 0)
+                for key in (
+                    "discovered", "created", "published", "duplicates",
+                    "rejected", "errors", "verified", "wouldPublish",
+                    "skipped",
+                )
+            },
+        }
+        if extra:
+            payload.update(extra)
+        return payload
+
+
+# Backwards-compatible alias: the cron path used to expose this view.
+CronScanAPIView = AutomationScanAPIView

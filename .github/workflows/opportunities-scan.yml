@@ -1,0 +1,46 @@
+name: Imyanya Daily Opportunities Scanner
+
+on:
+  schedule:
+    # 08:17 Africa/Kigali time (Kigali is UTC+2, no DST).
+    # NOTE: GitHub Actions schedules are always UTC; a "timezone" key is
+    # not supported here and would make the schedule invalid.
+    - cron: "17 6 * * *"
+
+  # Allow manual execution from the GitHub Actions tab.
+  workflow_dispatch:
+
+concurrency:
+  group: imyanya-opportunities-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan and Publish Opportunities
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Trigger Django Opportunity Scanner
+        env:
+          SCAN_URL: ${{ secrets.IMYANYA_SCAN_URL }}
+          AUTOMATION_TOKEN: ${{ secrets.IMYANYA_AUTOMATION_TOKEN }}
+
+        run: |
+          if [ -z "$SCAN_URL" ] || [ -z "$AUTOMATION_TOKEN" ]; then
+            echo "Missing GitHub secrets."
+            echo "Set IMYANYA_SCAN_URL and IMYANYA_AUTOMATION_TOKEN in repository settings."
+            exit 1
+          fi
+
+          curl --silent --show-error --fail-with-body \
+            --max-time 900 \
+            --request POST \
+            --header "Authorization: Bearer ${AUTOMATION_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data '{"source":"github_actions"}' \
+            "$SCAN_URL"
+
+      - name: Scan completed
+        if: success()
+        run: echo "Imyanya opportunity scan triggered successfully."

@@ -1,18 +1,28 @@
 from celery import shared_task
 
 from .models import OpportunitySource, ScanRun
-from .pipeline import expire_overdue_opportunities, scan_source
+from .pipeline import scan_source
+from .services.scanner import run_scheduled_scan
 
 
 @shared_task
-def scan_all_sources(trigger=ScanRun.Trigger.SCHEDULED):
-    expire_overdue_opportunities()
-    queued = 0
-    for source in OpportunitySource.objects.filter(is_enabled=True):
-        if source.is_due:
-            scan_source_task.delay(source.pk, trigger=trigger)
-            queued += 1
-    return queued
+def scan_all_sources(trigger=ScanRun.Trigger.SCHEDULED, dry_run=False, max_items=None):
+    """Scan every due source inside the global scan lock.
+
+    Used by Celery Beat (scheduled path) and the automation endpoint.
+    Safe to retry: a running campaign is detected and reported instead of
+    a duplicate scan being executed.
+    """
+    campaign, results = run_scheduled_scan(
+        trigger=trigger,
+        dry_run=dry_run,
+        max_items=max_items,
+    )
+    return {
+        "campaignRunId": campaign.pk if campaign else None,
+        "dryRun": dry_run,
+        **results,
+    }
 
 
 @shared_task
