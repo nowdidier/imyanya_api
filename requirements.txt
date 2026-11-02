@@ -3,6 +3,7 @@ asyncio==3.4.3
 beautifulsoup4==4.12.3
 cloudinary==1.32.0
 colorama==0.4.6
+Django==4.2.27
 django-admin-list-filter-dropdown==1.0.3
 django-autoslug==1.9.9
 django-celery-beat==2.5.0
