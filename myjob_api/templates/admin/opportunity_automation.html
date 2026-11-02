@@ -1,0 +1,165 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="/dashboard/">{% translate 'Dashboard' %}</a>
+        &rsaquo; <span>Opportunity Automation</span>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div id="content-main">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px;">
+            <div>
+                <h1 style="margin:0;">Opportunity Automation</h1>
+                <p style="margin:6px 0 0; color:#666;">
+                    Daily discovery, validation, and publishing for Imyanya.rw.
+                </p>
+            </div>
+            <form method="post" action="/opportunity-automation/scan/">
+                {% csrf_token %}
+                <button type="submit" class="button default" style="padding:10px 18px;">
+                    Run scan now
+                </button>
+            </form>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:22px;">
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Discovered</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.total }}</div>
+            </div>
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Published</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.published }}</div>
+            </div>
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Published last 7 days</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.published_last_week }}</div>
+            </div>
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Verified / queued</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.verified }}</div>
+            </div>
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Duplicates</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.duplicates }}</div>
+            </div>
+            <div class="module" style="padding:14px;">
+                <div style="color:#666; font-size:12px; text-transform:uppercase;">Rejected / expired</div>
+                <div style="font-size:28px; font-weight:700;">{{ counts.rejected }} / {{ counts.expired }}</div>
+            </div>
+        </div>
+
+        <div class="module" style="margin-bottom:22px;">
+            <h2 style="padding:12px 14px; margin:0;">Sources</h2>
+            <table style="width:100%;">
+                <thead>
+                <tr>
+                    <th>Source</th>
+                    <th>Type</th>
+                    <th>Enabled</th>
+                    <th>Interval</th>
+                    <th>Opportunities</th>
+                    <th>Last scan</th>
+                    <th>Last error</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for source in sources %}
+                    <tr>
+                        <td><a href="/opportunities/opportunitysource/{{ source.pk }}/change/">{{ source.name }}</a></td>
+                        <td>{{ source.get_source_type_display }}</td>
+                        <td>{% if source.is_enabled %}Yes{% else %}No{% endif %}</td>
+                        <td>{{ source.scan_interval_minutes }} min</td>
+                        <td>{{ source.opportunity_count }}</td>
+                        <td>{{ source.last_scanned_at|default:"Never" }}</td>
+                        <td style="max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            {{ source.last_error|default:"-" }}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7">No sources configured yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="module" style="margin-bottom:22px;">
+            <h2 style="padding:12px 14px; margin:0;">Recent scan runs</h2>
+            <table style="width:100%;">
+                <thead>
+                <tr>
+                    <th>Started</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th>Discovered</th>
+                    <th>Published</th>
+                    <th>Duplicates</th>
+                    <th>Rejected</th>
+                    <th>Errors</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for run in recent_runs %}
+                    <tr>
+                        <td>{{ run.started_at }}</td>
+                        <td>{{ run.source.name|default:"All sources" }}</td>
+                        <td>{{ run.get_status_display }}</td>
+                        <td>{{ run.discovered_count }}</td>
+                        <td>{{ run.published_count }}</td>
+                        <td>{{ run.duplicate_count }}</td>
+                        <td>{{ run.rejected_count }}</td>
+                        <td>{{ run.error_count }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8">No scans have run yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p style="padding:0 14px 12px; margin:0;">
+                <a href="/opportunities/scanrun/">View all scan runs</a>
+            </p>
+        </div>
+
+        <div class="module">
+            <h2 style="padding:12px 14px; margin:0;">Latest opportunities</h2>
+            <table style="width:100%;">
+                <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Source</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Deadline</th>
+                    <th>Published job</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for opportunity in recent_opportunities %}
+                    <tr>
+                        <td><a href="/opportunities/opportunity/{{ opportunity.pk }}/change/">{{ opportunity.title }}</a></td>
+                        <td>{{ opportunity.source.name }}</td>
+                        <td>{{ opportunity.get_kind_display }}</td>
+                        <td>{{ opportunity.get_status_display }}</td>
+                        <td>{{ opportunity.deadline|default:"-" }}</td>
+                        <td>
+                            {% if opportunity.job_post_id %}
+                                <a href="/job/jobpost/{{ opportunity.job_post_id }}/change/">Job post #{{ opportunity.job_post_id }}</a>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6">No opportunities discovered yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p style="padding:0 14px 12px; margin:0;">
+                <a href="/opportunities/opportunity/">View all opportunities</a>
+            </p>
+        </div>
+    </div>
+{% endblock %}

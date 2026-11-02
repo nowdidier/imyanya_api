@@ -4,6 +4,10 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 
+def _is_mysql(connection):
+    return connection.vendor == "mysql"
+
+
 def _column_exists(cursor, table, column):
     cursor.execute(
         """
@@ -18,58 +22,95 @@ def _column_exists(cursor, table, column):
     return cursor.fetchone() is not None
 
 
-def _index_exists(cursor, table, index_name):
+def _column_exists_sqlite(cursor, table, column):
     cursor.execute(
-        """
-        SELECT 1
-        FROM information_schema.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = %s
-          AND INDEX_NAME = %s
-        """,
-        [table, index_name],
+        "SELECT 1 FROM pragma_table_info(%s) WHERE name = %s",
+        [table, column],
     )
     return cursor.fetchone() is not None
 
 
-def _fk_exists(cursor, table, column, ref_table):
+def _index_exists_sqlite(cursor, table, index_name):
+    cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = %s",
+        [index_name],
+    )
+    return cursor.fetchone() is not None
+
+
+def _fk_exists_sqlite(cursor, table, column, ref_table):
     cursor.execute(
         """
         SELECT 1
-        FROM information_schema.KEY_COLUMN_USAGE
-        WHERE CONSTRAINT_SCHEMA = DATABASE()
-          AND TABLE_NAME = %s
-          AND COLUMN_NAME = %s
-          AND REFERENCED_TABLE_NAME = %s
+        FROM pragma_foreign_key_list(%s)
+        WHERE "table" = %s AND "from" = %s
         """,
-        [table, column, ref_table],
+        [table, ref_table, column],
     )
     return cursor.fetchone() is not None
+
+
+def _column_exists_any(connection, cursor, table, column):
+    return (
+        _column_exists(cursor, table, column)
+        if _is_mysql(connection)
+        else _column_exists_sqlite(cursor, table, column)
+    )
+
+
+def _index_exists_any(connection, cursor, table, index_name):
+    return (
+        _index_exists(cursor, table, index_name)
+        if _is_mysql(connection)
+        else _index_exists_sqlite(cursor, table, index_name)
+    )
+
+
+def _fk_exists_any(connection, cursor, table, column, ref_table):
+    return (
+        _fk_exists(cursor, table, column, ref_table)
+        if _is_mysql(connection)
+        else _fk_exists_sqlite(cursor, table, column, ref_table)
+    )
 
 
 def forwards(apps, schema_editor):
-    with schema_editor.connection.cursor() as cursor:
-        if not _column_exists(cursor, 'myjob_common_career', 'icon_id'):
-            cursor.execute(
-                "ALTER TABLE `myjob_common_career` ADD COLUMN `icon_id` bigint NULL"
-            )
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        if _is_mysql(connection):
+            if not _column_exists_any(connection, cursor, 'myjob_common_career', 'icon_id'):
+                cursor.execute(
+                    "ALTER TABLE `myjob_common_career` ADD COLUMN `icon_id` bigint NULL"
+                )
 
-        if not _fk_exists(cursor, 'myjob_common_career', 'icon_id', 'myjob_files'):
-            cursor.execute(
-                "ALTER TABLE `myjob_common_career` "
-                "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_fk_myjob_files_id` "
-                "FOREIGN KEY (`icon_id`) REFERENCES `myjob_files`(`id`)"
-            )
+            if not _fk_exists(cursor, 'myjob_common_career', 'icon_id', 'myjob_files'):
+                cursor.execute(
+                    "ALTER TABLE `myjob_common_career` "
+                    "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_fk_myjob_files_id` "
+                    "FOREIGN KEY (`icon_id`) REFERENCES `myjob_files`(`id`)"
+                )
 
-        if not _index_exists(cursor, 'myjob_common_career', 'myjob_common_career_icon_id_9f629623_uniq'):
+            if not _index_exists(cursor, 'myjob_common_career', 'myjob_common_career_icon_id_9f629623_uniq'):
+                cursor.execute(
+                    "ALTER TABLE `myjob_common_career` "
+                    "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_uniq` UNIQUE (`icon_id`)"
+                )
+        elif not _column_exists_sqlite(cursor, 'myjob_common_career', 'icon_id'):
             cursor.execute(
-                "ALTER TABLE `myjob_common_career` "
-                "ADD CONSTRAINT `myjob_common_career_icon_id_9f629623_uniq` UNIQUE (`icon_id`)"
+                "ALTER TABLE myjob_common_career ADD COLUMN icon_id bigint NULL"
             )
 
 
 def backwards(apps, schema_editor):
-    with schema_editor.connection.cursor() as cursor:
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        if not _is_mysql(connection):
+            if _column_exists_sqlite(cursor, 'myjob_common_career', 'icon_id'):
+                cursor.execute(
+                    "ALTER TABLE myjob_common_career DROP COLUMN icon_id"
+                )
+            return
+
         if _index_exists(cursor, 'myjob_common_career', 'myjob_common_career_icon_id_9f629623_uniq'):
             cursor.execute(
                 "ALTER TABLE `myjob_common_career` "

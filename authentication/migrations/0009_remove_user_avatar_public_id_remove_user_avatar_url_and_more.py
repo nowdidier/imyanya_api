@@ -3,6 +3,114 @@
 from django.db import migrations, models
 import django.db.models.deletion
 
+USER_TABLE = 'myjob_authentication_user'
+
+
+def _is_mysql(connection):
+    return connection.vendor == "mysql"
+
+
+def _mysql_column_exists(cursor, table, column):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND COLUMN_NAME = %s
+        """,
+        [table, column],
+    )
+    return cursor.fetchone() is not None
+
+
+def _mysql_fk_exists(cursor, table, column, ref_table):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.KEY_COLUMN_USAGE
+        WHERE CONSTRAINT_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND COLUMN_NAME = %s
+          AND REFERENCED_TABLE_NAME = %s
+        """,
+        [table, column, ref_table],
+    )
+    return cursor.fetchone() is not None
+
+
+def _mysql_index_exists(cursor, table, index_name):
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = %s
+          AND INDEX_NAME = %s
+        """,
+        [table, index_name],
+    )
+    return cursor.fetchone() is not None
+
+
+def _sqlite_column_exists(cursor, table, column):
+    cursor.execute(
+        "SELECT 1 FROM pragma_table_info(%s) WHERE name = %s",
+        [table, column],
+    )
+    return cursor.fetchone() is not None
+
+
+def _drop_column(connection, cursor, table, column):
+    if connection.vendor == "mysql":
+        if _mysql_column_exists(cursor, table, column):
+            cursor.execute(f"ALTER TABLE `{table}` DROP COLUMN `{column}`")
+    elif _sqlite_column_exists(cursor, table, column):
+        cursor.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+
+
+def _add_avatar_column(connection, cursor):
+    if _is_mysql(connection):
+        if not _mysql_column_exists(cursor, USER_TABLE, 'avatar_id'):
+            cursor.execute(
+                f"ALTER TABLE `{USER_TABLE}` ADD COLUMN `avatar_id` bigint NULL"
+            )
+        if not _mysql_fk_exists(cursor, USER_TABLE, 'avatar_id', 'myjob_files'):
+            cursor.execute(
+                "ALTER TABLE `%s` "
+                "ADD CONSTRAINT `myjob_authentication_user_avatar_id_9d3a909c_fk_myjob_files_id` "
+                "FOREIGN KEY (`avatar_id`) REFERENCES `myjob_files`(`id`)" % USER_TABLE
+            )
+        if not _mysql_index_exists(cursor, USER_TABLE, 'myjob_auth_user_avatar_uniq'):
+            cursor.execute(
+                "ALTER TABLE `%s` "
+                "ADD CONSTRAINT `myjob_auth_user_avatar_uniq` UNIQUE (`avatar_id`)" % USER_TABLE
+            )
+    elif not _sqlite_column_exists(cursor, USER_TABLE, 'avatar_id'):
+        cursor.execute(f"ALTER TABLE {USER_TABLE} ADD COLUMN avatar_id bigint NULL")
+
+
+def forwards(apps, schema_editor):
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        _drop_column(connection, cursor, USER_TABLE, 'avatar_public_id')
+        _drop_column(connection, cursor, USER_TABLE, 'avatar_url')
+        _add_avatar_column(connection, cursor)
+
+
+def backwards(apps, schema_editor):
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        _drop_column(connection, cursor, USER_TABLE, 'avatar_id')
+        if _is_mysql(connection):
+            cursor.execute(
+                "ALTER TABLE `%s` ADD COLUMN `avatar_public_id` varchar(300) NULL" % USER_TABLE
+            )
+            cursor.execute(
+                "ALTER TABLE `%s` ADD COLUMN `avatar_url` varchar(300) NOT NULL "
+                "DEFAULT 'https://res.cloudinary.com/dtnpj540t/image/upload/v1680687265/my-job/images_default/avt_default.jpg'" % USER_TABLE
+            )
+
 
 class Migration(migrations.Migration):
 
@@ -15,48 +123,17 @@ class Migration(migrations.Migration):
     operations = [
         migrations.SeparateDatabaseAndState(
             database_operations=[
-                migrations.RunSQL(
-                    "ALTER TABLE `myjob_authentication_user` DROP COLUMN IF EXISTS `avatar_public_id`",
-                    "ALTER TABLE `myjob_authentication_user` ADD COLUMN `avatar_public_id` varchar(300) NULL",
-                ),
+                migrations.RunPython(forwards, backwards),
             ],
             state_operations=[
                 migrations.RemoveField(
                     model_name='user',
                     name='avatar_public_id',
                 ),
-            ],
-        ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunSQL(
-                    "ALTER TABLE `myjob_authentication_user` DROP COLUMN IF EXISTS `avatar_url`",
-                    "ALTER TABLE `myjob_authentication_user` ADD COLUMN `avatar_url` varchar(300) NOT NULL DEFAULT 'https://res.cloudinary.com/dtnpj540t/image/upload/v1680687265/my-job/images_default/avt_default.jpg'",
-                ),
-            ],
-            state_operations=[
                 migrations.RemoveField(
                     model_name='user',
                     name='avatar_url',
                 ),
-            ],
-        ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunSQL(
-                    "ALTER TABLE `myjob_authentication_user` ADD COLUMN `avatar_id` bigint NULL",
-                    "ALTER TABLE `myjob_authentication_user` DROP COLUMN `avatar_id`",
-                ),
-                migrations.RunSQL(
-                    "ALTER TABLE `myjob_authentication_user` ADD CONSTRAINT `myjob_authentication_user_avatar_id_9d3a909c_fk_myjob_files_id` FOREIGN KEY (`avatar_id`) REFERENCES `myjob_files`(`id`)",
-                    "ALTER TABLE `myjob_authentication_user` DROP FOREIGN KEY `myjob_authentication_user_avatar_id_9d3a909c_fk_myjob_files_id`",
-                ),
-                migrations.RunSQL(
-                    "ALTER TABLE `myjob_authentication_user` ADD CONSTRAINT `myjob_auth_user_avatar_uniq` UNIQUE (`avatar_id`)",
-                    "ALTER TABLE `myjob_authentication_user` DROP INDEX `myjob_auth_user_avatar_uniq`",
-                ),
-            ],
-            state_operations=[
                 migrations.AddField(
                     model_name='user',
                     name='avatar',
@@ -72,6 +149,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='user',
             name='user_permissions',
-            field=models.ManyToManyField(blank=True, help_text='Specific permissions for this user.', related_name='user_set', related_query_name='user', to='auth.permission', verbose_name='user permissions'),
+            field=models.ManyToManyField(blank=True, help_text='The groups this user belongs to. A user will get all permissions granted to each of their groups.', related_name='user_set', related_query_name='user', to='auth.permission', verbose_name='user_permissions'),
         ),
     ]

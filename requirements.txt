@@ -1,5 +1,6 @@
 aiohttp-retry==2.8.3
 asyncio==3.4.3
+beautifulsoup4==4.12.3
 cloudinary==1.32.0
 colorama==0.4.6
 django-admin-list-filter-dropdown==1.0.3
@@ -32,6 +33,7 @@ pip==23.0.1
 psycopg2-binary==2.9.6
 pylev==1.4.0
 python-decouple==3.7
+requests==2.31.0
 simplejson==3.18.1
 swagger-spec-validator==3.0.3
 wheel==0.45.1

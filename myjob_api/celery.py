@@ -15,6 +15,7 @@ app.autodiscover_tasks([
     "console.jobs.queue_job",
     "console.jobs.queue_notification",
     "console.jobs.queue_setup",
+    "opportunities",
 ])
 
 

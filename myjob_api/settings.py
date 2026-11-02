@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'job',
     'myjob',
     'chatbot',
+    'opportunities',
     'corsheaders',
 ]
 
@@ -255,6 +256,12 @@ DJANGO_CELERY_BEAT_TZ_AWARE = True
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 CELERY_TASK_ALWAYS_EAGER = config('CELERY_TASK_ALWAYS_EAGER', default=False, cast=bool)
 
+# Opportunity scanning is scheduled in the database (CELERY_BEAT_SCHEDULER
+# uses the django_celery_beat DatabaseScheduler, seeded by migration
+# opportunities/migrations/0003_daily_scan.py). Keep this empty so
+# DatabaseScheduler.setup_schedule() doesn't duplicate DB-managed schedules.
+CELERY_BEAT_SCHEDULE = {}
+
 # ── Social auth ───────────────────────────────────────────────────────────────
 SOCIAL_AUTH_FACEBOOK_DIALOG_URL = 'https://www.facebook.com/v15.0/dialog/oauth/'
 SOCIAL_AUTH_FACEBOOK_OAUTH2_REVOKE_TOKEN_URL = 'https://graph.facebook.com/v15.0/me/permissions'
@@ -360,6 +367,24 @@ if FIREBASE_SERVER_CONFIG:
     firebase_admin.initialize_app(cred, {
         'databaseURL': config('FIREBASE_DATABASE_URL', default='')
     })
+
+# ── Opportunity automation ────────────────────────────────────────────────────
+OPPORTUNITY_AUTO_PUBLISH = config('OPPORTUNITY_AUTO_PUBLISH', default=True, cast=bool)
+OPPORTUNITY_USER_AGENT = config(
+    'OPPORTUNITY_USER_AGENT',
+    default='ImyanyaOpportunityBot/1.0 (+https://imyanya.rw; opportunities@imyanya.rw)'
+)
+OPPORTUNITY_REQUEST_TIMEOUT = config('OPPORTUNITY_REQUEST_TIMEOUT', default=25, cast=int)
+OPPORTUNITY_RATE_LIMIT_SECONDS = config('OPPORTUNITY_RATE_LIMIT_SECONDS', default=1.0, cast=float)
+OPPORTUNITY_MAX_DESCRIPTION_CHARS = config('OPPORTUNITY_MAX_DESCRIPTION_CHARS', default=2500, cast=int)
+OPPORTUNITY_LINK_VALIDATION = config('OPPORTUNITY_LINK_VALIDATION', default=True, cast=bool)
+OPPORTUNITY_AI_PROVIDER = config('OPPORTUNITY_AI_PROVIDER', default='none')
+OPPORTUNITY_AI_MODEL = config('OPPORTUNITY_AI_MODEL', default='')
+OPPORTUNITY_CRON_TOKEN = config('OPPORTUNITY_CRON_TOKEN', default='')
+RELIEFWEB_APPNAME = config('RELIEFWEB_APPNAME', default='')
+OPENAI_API_KEY = config('OPENAI_API_KEY', default='')
+OPENAI_BASE_URL = config('OPENAI_BASE_URL', default='https://api.openai.com/v1')
+OLLAMA_BASE_URL = config('OLLAMA_BASE_URL', default='http://localhost:11434')
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
 REDIRECT_LOGIN_CLIENT = "dang-nhap"

@@ -31,6 +31,7 @@ urlpatterns = [
             path('job/', include('job.urls')),
             path('myjob/', include('myjob.urls')),
             path('chatbot/', include('chatbot.urls')),
+            path('opportunities/', include('opportunities.urls')),
         ]
     )),
     path('', custom_admin_site.urls),

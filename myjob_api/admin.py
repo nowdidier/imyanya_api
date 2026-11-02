@@ -467,11 +467,106 @@ class CustomAdminSite(admin.AdminSite):
             request, self.notifications_template or "admin/notifications.html", context
         )
 
+    def opportunity_automation(self, request, extra_context=None):
+        if request.user.is_anonymous or not request.user.is_staff:
+            return redirect("/login/?next=/opportunity-automation/")
+
+        from datetime import timedelta
+        from django.db.models import Count
+        from opportunities.models import Opportunity, OpportunitySource, ScanRun
+
+        now = timezone.now()
+        last_week = now - timedelta(days=7)
+
+        opportunities = Opportunity.objects.all()
+        counts = {
+            "total": opportunities.count(),
+            "published": opportunities.filter(
+                status=Opportunity.Status.PUBLISHED
+            ).count(),
+            "verified": opportunities.filter(
+                status=Opportunity.Status.VERIFIED
+            ).count(),
+            "rejected": opportunities.filter(
+                status=Opportunity.Status.REJECTED
+            ).count(),
+            "duplicates": opportunities.filter(
+                status=Opportunity.Status.DUPLICATE
+            ).count(),
+            "expired": opportunities.filter(
+                status=Opportunity.Status.EXPIRED
+            ).count(),
+            "published_last_week": opportunities.filter(
+                status=Opportunity.Status.PUBLISHED,
+                published_at__gte=last_week,
+            ).count(),
+        }
+
+        sources = OpportunitySource.objects.annotate(
+            opportunity_count=Count("opportunities")
+        ).order_by("name")
+        recent_runs = ScanRun.objects.select_related("source")[:12]
+        recent_opportunities = opportunities.select_related("source", "job_post")[:12]
+
+        app_list = self.get_app_list(request)
+        each_context_custom = self.each_context(request)
+        each_context_custom.update({"index_title": "Opportunity Automation"})
+        context = {
+            **each_context_custom,
+            "title": "Opportunity Automation",
+            "subtitle": None,
+            "app_list": app_list,
+            "counts": counts,
+            "sources": sources,
+            "recent_runs": recent_runs,
+            "recent_opportunities": recent_opportunities,
+            **(extra_context or {}),
+        }
+
+        request.current_app = self.name
+        return TemplateResponse(
+            request,
+            "admin/opportunity_automation.html",
+            context,
+        )
+
+    def opportunity_automation_scan(self, request):
+        if request.user.is_anonymous or not request.user.is_staff:
+            return HttpResponseForbidden()
+        if request.method != "POST":
+            return HttpResponseBadRequest()
+
+        from django.contrib import messages
+        from opportunities.tasks import scan_all_sources
+
+        try:
+            scan_all_sources.delay(trigger="manual")
+            messages.success(
+                request,
+                "Opportunity scan queued. Check Scan runs for progress.",
+            )
+        except Exception as error:
+            messages.error(
+                request,
+                f"Could not queue the scan: {error}",
+            )
+        return redirect("/opportunity-automation/")
+
     def get_urls(self):
         urls = super().get_urls()
         my_urls = [
             path("dashboard/", self.dashboard, name="dashboard"),
             path("notifications/", self.notifications, name="notifications"),
+            path(
+                "opportunity-automation/",
+                self.opportunity_automation,
+                name="opportunity_automation",
+            ),
+            path(
+                "opportunity-automation/scan/",
+                self.opportunity_automation_scan,
+                name="opportunity_automation_scan",
+            ),
             path("admin/api/", include([
                 path("user-chart/", self.user_chart, name="dashboard_user_chart"),
                 path("job-post-chart/", self.job_post_chart, name="dashboard_job_post_chart"),
@@ -497,6 +592,12 @@ class CustomAdminSite(admin.AdminSite):
                         "name": "Notifications",
                         "object_name": "notifications",
                         "admin_url": "/notifications/",
+                        "view_only": True,
+                    },
+                    {
+                        "name": "Opportunity Automation",
+                        "object_name": "opportunity_automation",
+                        "admin_url": "/opportunity-automation/",
                         "view_only": True,
                     }
                 ],
