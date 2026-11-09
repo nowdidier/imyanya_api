@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -193,3 +194,44 @@ class AutomationScanBehaviorTests(AutomationBehaviorTestCase):
         )
         self.assertEqual(response.status_code, 202)
         self.assertFalse(response.data["alreadyRunning"])
+
+    @override_settings(OPPORTUNITY_DAILY_PUBLISH_TARGET=10)
+    @patch("opportunities.services.scanner.scan_source")
+    def test_scheduled_scan_stops_after_daily_publish_target(self, mock_scan):
+        self.disable_network_sources()
+        self.source.is_enabled = True
+        self.source.save(update_fields=["is_enabled"])
+        second_source = make_source(
+            name="Second source",
+            slug="second-source",
+            is_enabled=True,
+        )
+        mock_scan.side_effect = [
+            SimpleNamespace(
+                status=ScanRun.Status.SUCCESS,
+                discovered_count=6,
+                created_count=6,
+                published_count=6,
+                duplicate_count=0,
+                rejected_count=0,
+                error_count=0,
+            ),
+            SimpleNamespace(
+                status=ScanRun.Status.SUCCESS,
+                discovered_count=4,
+                created_count=4,
+                published_count=4,
+                duplicate_count=0,
+                rejected_count=0,
+                error_count=0,
+            ),
+        ]
+
+        from opportunities.services.scanner import run_scheduled_scan
+
+        _, results = run_scheduled_scan()
+
+        self.assertEqual(results["published"], 10)
+        self.assertEqual(mock_scan.call_count, 2)
+        self.assertEqual(mock_scan.call_args_list[0].kwargs["max_items"], 10)
+        self.assertEqual(mock_scan.call_args_list[1].kwargs["max_items"], 4)

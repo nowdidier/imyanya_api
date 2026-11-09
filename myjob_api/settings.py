@@ -370,6 +370,9 @@ if FIREBASE_SERVER_CONFIG:
 
 # ── Opportunity automation ────────────────────────────────────────────────────
 OPPORTUNITY_AUTO_PUBLISH = config('OPPORTUNITY_AUTO_PUBLISH', default=True, cast=bool)
+OPPORTUNITY_DAILY_PUBLISH_TARGET = config(
+    'OPPORTUNITY_DAILY_PUBLISH_TARGET', default=10, cast=int
+)
 OPPORTUNITY_AUTOMATION_TOKEN = config('OPPORTUNITY_AUTOMATION_TOKEN', default='')
 OPPORTUNITY_SCAN_LOCK_MINUTES = config('OPPORTUNITY_SCAN_LOCK_MINUTES', default=180, cast=int)
 OPPORTUNITY_USER_AGENT = config(

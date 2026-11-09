@@ -40,6 +40,7 @@ OUTCOME_KEYS = {
 
 DEFAULT_LOCK_MINUTES = 180
 DEFAULT_STATS_WINDOW_HOURS = 24
+DEFAULT_DAILY_PUBLISH_TARGET = 10
 
 
 def empty_results():
@@ -102,7 +103,11 @@ def run_scheduled_scan(
     max_items=None,
     expire=True,
 ):
-    """Scan every enabled source that is due, inside the global lock.
+    """Scan due sources inside the global lock.
+
+    Scheduled scans have a global publishing target, rather than allowing
+    every source to publish an unlimited batch at once. The target is an
+    upper bound: only real, validated, non-duplicate opportunities count.
 
     The campaign run (source=None) stores only the overall status and a
     summary in `message`; its counters stay at zero because each source run
@@ -128,20 +133,38 @@ def run_scheduled_scan(
     results = empty_results()
     results["success"] = True
     per_source = []
+    publish_target = max_items
+    if publish_target is None and trigger == ScanRun.Trigger.SCHEDULED:
+        publish_target = max(
+            int(
+                getattr(
+                    settings,
+                    "OPPORTUNITY_DAILY_PUBLISH_TARGET",
+                    DEFAULT_DAILY_PUBLISH_TARGET,
+                )
+            ),
+            1,
+        )
     try:
         if expire and not dry_run:
             results["expired"] = expire_overdue_opportunities()
 
         for source in OpportunitySource.objects.filter(is_enabled=True).order_by("name"):
+            if publish_target is not None and results["published"] >= publish_target:
+                per_source.append("daily publish target reached")
+                break
             if not source.is_due:
                 results["skipped"] += 1
                 per_source.append(f"{source.slug}: skipped (not due)")
                 continue
 
+            source_max_items = max_items
+            if publish_target is not None:
+                source_max_items = max(publish_target - results["published"], 1)
             run = scan_source(
                 source,
                 trigger=trigger,
-                max_items=max_items,
+                max_items=source_max_items,
                 dry_run=dry_run,
             )
             merge_results(
