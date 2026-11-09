@@ -62,13 +62,39 @@ class OpportunityAPITests(APITestCase):
         self.authenticate()
         response = self.client.patch(
             f"/api/opportunities/sources/{self.source.pk}/",
-            {"isEnabled": False, "scanIntervalMinutes": 1440},
+            {
+                "isEnabled": False,
+                "scanIntervalMinutes": 1440,
+                "sourceTier": "primary",
+                "autoPublish": True,
+            },
             format="json",
         )
         self.assertEqual(response.status_code, 200)
         self.source.refresh_from_db()
         self.assertFalse(self.source.is_enabled)
         self.assertEqual(self.source.scan_interval_minutes, 1440)
+        self.assertEqual(self.source.source_tier, "primary")
+        self.assertTrue(self.source.auto_publish)
+
+    def test_create_source_defaults_to_automatic_publishing(self):
+        self.authenticate()
+        response = self.client.post(
+            "/api/opportunities/sources/",
+            {
+                "name": "Example board",
+                "slug": "example-board",
+                "sourceType": "rss",
+                "sourceTier": "discovery",
+                "base_url": "https://example.com",
+                "config": {"feed_url": "https://example.com/feed"},
+                "isEnabled": False,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        source = OpportunitySource.objects.get(slug="example-board")
+        self.assertTrue(source.auto_publish)
 
     @patch("opportunities.views.scan_source_task.delay")
     def test_scan_source_queues_task(self, mock_delay):

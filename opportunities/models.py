@@ -16,20 +16,36 @@ def normalize_text(value):
 
 
 class OpportunitySource(models.Model):
+    class SourceTier(models.TextChoices):
+        PRIMARY = "primary", "Primary / official"
+        INTERNATIONAL = "international", "International / development"
+        DISCOVERY = "discovery", "Discovery / aggregator"
+
     class SourceType(models.TextChoices):
         JOB_IN_RWANDA = "job_in_rwanda", "Job in Rwanda"
         MIFOTRA = "mifotra", "MIFOTRA e-Recruitment"
         UN_RWANDA = "un_rwanda", "United Nations Rwanda"
         RELIEFWEB = "reliefweb", "ReliefWeb"
         RSS = "rss", "RSS / Atom feed"
+        GENERIC_HTML = "generic_html", "Configurable HTML board"
         MANUAL = "manual", "Manual"
 
     name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=150, unique=True)
     source_type = models.CharField(max_length=30, choices=SourceType.choices)
+    source_tier = models.CharField(
+        max_length=20,
+        choices=SourceTier.choices,
+        default=SourceTier.DISCOVERY,
+        help_text="Controls the trust label shown to reviewers.",
+    )
     base_url = models.URLField(max_length=500, blank=True)
     config = models.JSONField(default=dict, blank=True)
     is_enabled = models.BooleanField(default=True)
+    auto_publish = models.BooleanField(
+        default=True,
+        help_text="Publish validated results without a staff review.",
+    )
     scan_interval_minutes = models.PositiveIntegerField(default=60)
     last_scanned_at = models.DateTimeField(null=True, blank=True)
     last_success_at = models.DateTimeField(null=True, blank=True)

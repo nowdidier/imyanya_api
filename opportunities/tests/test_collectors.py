@@ -29,6 +29,7 @@ from opportunities.collectors.mifotra import (
 from opportunities.collectors.reliefweb import ReliefWebCollector
 from opportunities.collectors.rss import find_deadline, parse_feed
 from opportunities.collectors.un_rwanda import parse_jobs_page
+from opportunities.collectors.generic_html import parse_listing_page as parse_generic_listing_page
 from opportunities.models import OpportunitySource
 
 
@@ -330,6 +331,43 @@ class RssTests(SimpleTestCase):
     def test_invalid_feed_raises(self):
         with self.assertRaises(CollectorError):
             parse_feed("<not-a-feed>")
+
+
+class GenericHtmlCollectorTests(SimpleTestCase):
+    HTML = """
+    <article class="vacancy" data-id="programme-1">
+      <a class="title" href="/jobs/programme-officer">Programme Officer</a>
+      <span class="organization">Example NGO</span>
+      <span class="location">Kigali</span>
+      <time class="deadline" datetime="2026-12-31">31 December 2026</time>
+      <p class="summary">Coordinate programme delivery with local partners.</p>
+      <a class="apply" href="https://careers.example.org/apply/1">Apply</a>
+    </article>
+    """
+
+    def test_parses_configured_card_fields(self):
+        items = parse_generic_listing_page(
+            self.HTML,
+            "https://example.org/jobs",
+            {
+                "card_selector": "article.vacancy",
+                "fields": {
+                    "external_id": {"attribute": "data-id"},
+                    "title": "a.title",
+                    "source_url": {"selector": "a.title", "attribute": "href"},
+                    "apply_url": {"selector": "a.apply", "attribute": "href"},
+                    "organization": ".organization",
+                    "location": ".location",
+                    "deadline": {"selector": "time.deadline", "attribute": "datetime"},
+                    "description": ".summary",
+                },
+            },
+        )
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["external_id"], "programme-1")
+        self.assertEqual(items[0]["source_url"], "https://example.org/jobs/programme-officer")
+        self.assertEqual(items[0]["apply_url"], "https://careers.example.org/apply/1")
+        self.assertEqual(items[0]["deadline"], date(2026, 12, 31))
 
 
 class CollectedOpportunityTests(SimpleTestCase):

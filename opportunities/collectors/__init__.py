@@ -4,6 +4,7 @@ from .mifotra import MifotraCollector
 from .reliefweb import ReliefWebCollector
 from .rss import RssCollector
 from .un_rwanda import UnRwandaCollector
+from .generic_html import GenericHtmlCollector
 
 
 COLLECTORS = {
@@ -12,6 +13,7 @@ COLLECTORS = {
     "un_rwanda": UnRwandaCollector,
     "reliefweb": ReliefWebCollector,
     "rss": RssCollector,
+    "generic_html": GenericHtmlCollector,
 }
 
 

@@ -83,7 +83,11 @@ def _process_item(source, item, run, dry_run=False):
     if dry_run:
         if errors:
             return "expired" if "Expired deadline" in errors else "rejected"
-        return "would_publish" if settings.OPPORTUNITY_AUTO_PUBLISH else "would_verify"
+        return (
+            "would_publish"
+            if settings.OPPORTUNITY_AUTO_PUBLISH and source.auto_publish
+            else "would_verify"
+        )
 
     if errors:
         opportunity.status = (
@@ -114,7 +118,7 @@ def _process_item(source, item, run, dry_run=False):
     opportunity.validation_notes = "; ".join(notes)
     opportunity.save()
 
-    if not settings.OPPORTUNITY_AUTO_PUBLISH:
+    if not settings.OPPORTUNITY_AUTO_PUBLISH or not source.auto_publish:
         return "verified"
 
     try:

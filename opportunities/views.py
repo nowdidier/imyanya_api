@@ -63,6 +63,7 @@ def queue_source_scan(source):
 
 class OpportunitySourceViewSet(
     StaffAPIViewMixin,
+    mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
@@ -71,7 +72,7 @@ class OpportunitySourceViewSet(
     queryset = OpportunitySource.objects.all()
     serializer_class = OpportunitySourceSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ("source_type", "is_enabled")
+    filterset_fields = ("source_type", "source_tier", "is_enabled", "auto_publish")
     search_fields = ("name", "slug", "base_url")
     ordering_fields = ("name", "last_scanned_at", "last_success_at")
     http_method_names = ["get", "post", "patch", "head", "options"]

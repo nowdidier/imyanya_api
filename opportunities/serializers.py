@@ -4,8 +4,15 @@ from .models import Opportunity, OpportunitySource, ScanRun
 
 
 class OpportunitySourceSerializer(serializers.ModelSerializer):
-    sourceType = serializers.CharField(source="source_type", read_only=True)
+    sourceType = serializers.ChoiceField(
+        source="source_type", choices=OpportunitySource.SourceType.choices
+    )
+    sourceTier = serializers.ChoiceField(
+        source="source_tier", choices=OpportunitySource.SourceTier.choices,
+        required=False,
+    )
     isEnabled = serializers.BooleanField(source="is_enabled", required=False)
+    autoPublish = serializers.BooleanField(source="auto_publish", required=False)
     scanIntervalMinutes = serializers.IntegerField(
         source="scan_interval_minutes", required=False, min_value=1
     )
@@ -20,9 +27,11 @@ class OpportunitySourceSerializer(serializers.ModelSerializer):
             "name",
             "slug",
             "sourceType",
+            "sourceTier",
             "base_url",
             "config",
             "isEnabled",
+            "autoPublish",
             "scanIntervalMinutes",
             "lastScannedAt",
             "lastSuccessAt",

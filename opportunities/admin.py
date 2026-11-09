@@ -10,14 +10,16 @@ class OpportunitySourceAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "source_type",
+        "source_tier",
         "is_enabled",
+        "auto_publish",
         "scan_interval_minutes",
         "last_scanned_at",
         "last_success_at",
         "last_error_short",
     )
-    list_editable = ("is_enabled", "scan_interval_minutes")
-    list_filter = ("source_type", "is_enabled")
+    list_editable = ("is_enabled", "auto_publish", "scan_interval_minutes")
+    list_filter = ("source_type", "source_tier", "is_enabled", "auto_publish")
     search_fields = ("name", "slug", "base_url")
     readonly_fields = ("last_scanned_at", "last_success_at", "last_error")
     actions = ("enable_sources", "disable_sources", "scan_now")

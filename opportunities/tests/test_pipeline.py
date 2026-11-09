@@ -22,6 +22,7 @@ def make_source(**overrides):
         "slug": "test-opportunities",
         "source_type": OpportunitySource.SourceType.MANUAL,
         "config": {},
+        "auto_publish": True,
     }
     values.update(overrides)
     return OpportunitySource.objects.create(**values)
@@ -185,6 +186,20 @@ class ScanPipelineTests(TestCase):
         self.assertEqual(opportunity.status, Opportunity.Status.VERIFIED)
         self.assertIsNone(opportunity.job_post_id)
 
+    def test_discovery_source_requires_review_even_when_global_auto_publish_is_on(self):
+        self.source.auto_publish = False
+        self.source.source_tier = OpportunitySource.SourceTier.DISCOVERY
+        self.source.save(update_fields=["auto_publish", "source_tier"])
+        collector = Mock()
+        collector.collect.return_value = [make_item()]
+        with patch("opportunities.pipeline.build_collector", return_value=collector):
+            run = scan_source(self.source)
+
+        self.assertEqual(run.published_count, 0)
+        opportunity = Opportunity.objects.get()
+        self.assertEqual(opportunity.status, Opportunity.Status.VERIFIED)
+        self.assertIsNone(opportunity.job_post_id)
+
     @patch("opportunities.pipeline.build_collector")
     def test_collector_failure_marks_run_failed(self, mock_build):
         collector = Mock()
@@ -277,4 +292,15 @@ class SeededSourceTests(TestCase):
             OpportunitySource.objects.filter(
                 slug__startswith="reliefweb-", is_enabled=True
             ).exists()
+        )
+
+    def test_seeded_sources_have_automatic_publishing_enabled(self):
+        mifotra = OpportunitySource.objects.get(slug="mifotra")
+        job_in_rwanda = OpportunitySource.objects.get(slug="job-in-rwanda")
+        self.assertEqual(mifotra.source_tier, OpportunitySource.SourceTier.PRIMARY)
+        self.assertTrue(mifotra.auto_publish)
+        self.assertEqual(job_in_rwanda.source_tier, OpportunitySource.SourceTier.DISCOVERY)
+        self.assertTrue(job_in_rwanda.auto_publish)
+        self.assertTrue(
+            OpportunitySource.objects.get(slug="reliefweb-jobs").auto_publish
         )
