@@ -10,7 +10,11 @@ from .collectors.base import CollectorError
 from .dedupe import find_duplicate
 from .models import Opportunity, OpportunitySource, ScanRun
 from .publishing import publish_opportunity
-from .validation import validate_opportunity
+from .validation import (
+    AUTO_PUBLISH_MIN_QUALITY_SCORE,
+    score_opportunity_quality,
+    validate_opportunity,
+)
 
 
 def _truncate(value, length):
@@ -83,11 +87,11 @@ def _process_item(source, item, run, dry_run=False):
     if dry_run:
         if errors:
             return "expired" if "Expired deadline" in errors else "rejected"
-        return (
-            "would_publish"
-            if settings.OPPORTUNITY_AUTO_PUBLISH and source.auto_publish
-            else "would_verify"
+        auto_publish_enabled = settings.OPPORTUNITY_AUTO_PUBLISH and source.auto_publish
+        quality_ready = (
+            score_opportunity_quality(opportunity) >= AUTO_PUBLISH_MIN_QUALITY_SCORE
         )
+        return "would_publish" if auto_publish_enabled and quality_ready else "would_verify"
 
     if errors:
         opportunity.status = (
@@ -119,6 +123,18 @@ def _process_item(source, item, run, dry_run=False):
     opportunity.save()
 
     if not settings.OPPORTUNITY_AUTO_PUBLISH or not source.auto_publish:
+        return "verified"
+
+    quality_score = score_opportunity_quality(opportunity)
+    if quality_score < AUTO_PUBLISH_MIN_QUALITY_SCORE:
+        review_note = (
+            f"Quality review required: score {quality_score}/100; "
+            f"automatic publishing requires {AUTO_PUBLISH_MIN_QUALITY_SCORE}/100."
+        )
+        opportunity.validation_notes = "; ".join(
+            filter(None, [opportunity.validation_notes, review_note])
+        )
+        opportunity.save(update_fields=["validation_notes"])
         return "verified"
 
     try:

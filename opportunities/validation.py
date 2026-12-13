@@ -6,6 +6,46 @@ from .collectors.base import HttpClient, strip_html
 
 
 MIN_DESCRIPTION_LENGTH = 30
+AUTO_PUBLISH_MIN_QUALITY_SCORE = 70
+
+
+def score_opportunity_quality(opportunity):
+    """Return a conservative 0-100 score for automatic publication.
+
+    This score supplements hard validation: a technically valid listing may
+    still need editorial review when the source provides too little detail.
+    """
+    score = 0
+    title = (opportunity.title or "").strip()
+    organization = (opportunity.organization or "").strip()
+    description = strip_html(opportunity.description or "")
+    requirements = strip_html(opportunity.requirements or "")
+
+    if len(title) >= 10:
+        score += 10
+    if len(organization) >= 3:
+        score += 10
+    if len(description) >= 500:
+        score += 35
+    elif len(description) >= 250:
+        score += 20
+    elif len(description) >= 120:
+        score += 10
+    if len(requirements) >= 100:
+        score += 15
+    elif len(requirements) >= 40:
+        score += 8
+    if (opportunity.location or "").strip():
+        score += 10
+    if opportunity.deadline:
+        score += 10
+    if opportunity.apply_url and opportunity.source_url:
+        score += 10
+    return score
+
+
+def is_ready_for_auto_publish(opportunity):
+    return score_opportunity_quality(opportunity) >= AUTO_PUBLISH_MIN_QUALITY_SCORE
 
 
 def is_expired(deadline):
