@@ -36,8 +36,13 @@ def make_item(**overrides):
         "source_url": "https://example.com/jobs/1",
         "apply_url": "https://example.com/apply/1",
         "description": (
-            "Lead programme delivery and coordinate with partners in Rwanda."
-        ),
+            "Lead programme delivery and coordinate with partners in Rwanda. "
+            "Prepare implementation plans, monitor project milestones, maintain "
+            "accurate programme records, coordinate stakeholder meetings, and "
+            "support reporting against agreed outcomes. Work with local partners "
+            "to identify delivery risks, document progress, and ensure activities "
+            "are completed according to the approved workplan. "
+        ) * 4,
         "kind": "job",
         "location": "Kigali",
         "deadline": date.today() + timedelta(days=30),
@@ -88,6 +93,27 @@ class ScanPipelineTests(TestCase):
         self.assertEqual(company.company_name, "Imyanya Opportunities")
         self.assertEqual(company.user.email, AUTOMATION_EMAIL)
         self.assertTrue(User.objects.get(email=AUTOMATION_EMAIL).has_company)
+
+    @patch("opportunities.pipeline.build_collector")
+    def test_valid_but_thin_description_is_held_for_editorial_review(self, mock_build):
+        collector = Mock()
+        collector.collect.return_value = [
+            make_item(
+                description="A short but technically valid opportunity description.",
+                requirements="",
+                location="",
+            )
+        ]
+        mock_build.return_value = collector
+
+        run = scan_source(self.source)
+
+        self.assertEqual(run.published_count, 0)
+        self.assertEqual(run.error_count, 0)
+        opportunity = Opportunity.objects.get()
+        self.assertEqual(opportunity.status, Opportunity.Status.VERIFIED)
+        self.assertIsNone(opportunity.job_post_id)
+        self.assertIn("Quality review required", opportunity.validation_notes)
 
     @patch("opportunities.pipeline.build_collector")
     def test_scan_skips_known_external_id(self, mock_build):
