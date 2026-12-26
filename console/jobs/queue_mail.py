@@ -128,30 +128,6 @@ def send_email_confirm_application(to, subject, data=None, cc=None, bcc=None):
         return "Email confirm application sent failed with error!"
 
 
-@shared_task
-def send_email_confirm_application(to, subject, data=None, cc=None, bcc=None):
-    try:
-        if data is None:
-            data = {}
-        data["my_email"] = var_sys.COMPANY_INFO["EMAIL"]
-        data["my_phone"] = var_sys.COMPANY_INFO["PHONE"]
-        data["my_logo_link"] = var_sys.COMPANY_INFO["DARK_LOGO_LINK"]
-        data["my_address"] = var_sys.COMPANY_INFO["ADDRESS"]
-        data["now"] = datetime.now().date().strftime(var_sys.DATE_TIME_FORMAT["dmY"])
-
-        email_html = render_to_string('application-confirm.html', data)
-        text_content = strip_tags(email_html)
-        sent = utils.send_mail(subject, text_content, email_html, to=to, cc=cc, bcc=bcc)
-
-        if sent:
-            return 'Email confirm application sent successfully.'
-        else:
-            return 'Email confirm application sent failed!'
-    except Exception as ex:
-        helper.print_log_error("send_email_confirm_application", ex)
-        return "Email confirm application sent failed with error!"
-
-
 # For admin
 @shared_task
 def send_an_account_deactivation_email(to, full_name, email, cc=None, bcc=None):

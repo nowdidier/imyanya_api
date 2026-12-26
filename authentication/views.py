@@ -1,4 +1,5 @@
 ﻿import json
+import secrets
 import datetime
 import pytz
 import requests
@@ -430,7 +431,7 @@ def forgot_password(request):
                 expired_at = now + datetime.timedelta(seconds=settings.MYJOB_AUTH["RESET_PASSWORD_EXPIRE_SECONDS"])
 
                 if platform == "WEB":
-                    access_token = urlsafe_base64_encode(force_bytes(user.pk))
+                    access_token = secrets.token_urlsafe(32)
                     # Redirect to the domain of the role name
                     if user.role_name == var_sys.JOB_SEEKER:
                         domain = settings.DOMAIN_CLIENT["job_seeker"]
@@ -478,9 +479,7 @@ def reset_password(request):
 
         if platform == "WEB":
             token = serializer.data.get("token")
-            user_id = force_str(urlsafe_base64_decode(token))
-
-            forgot_password_tokens = ForgotPasswordToken.objects.filter(token=token, user_id=user_id, is_active=True)
+            forgot_password_tokens = ForgotPasswordToken.objects.filter(token=token, is_active=True, platform="WEB")
             if not forgot_password_tokens.exists():
                 return response_data(
                     status=status.HTTP_400_BAD_REQUEST,
