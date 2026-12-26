@@ -204,7 +204,6 @@ OAUTH2_PROVIDER = {
     },
     'CLIENT_ID_GENERATOR_CLASS': 'oauth2_provider.generators.ClientIdGenerator',
     'ACCESS_TOKEN_EXPIRE_SECONDS': 100000,
-    'CLIENT_SECRET_HASHER': 'plain',
     'PKCE_REQUIRED': False,
 }
 
@@ -277,6 +276,8 @@ SOCIAL_AUTH_GOOGLE_OAUTH2_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 SOCIAL_AUTH_GOOGLE_OAUTH2_URL = 'https://accounts.google.com/o/oauth2/auth'
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config('SOCIAL_AUTH_GOOGLE_OAUTH2_KEY')
 SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config('SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET')
+GOOGLE_ALLOWED_AUDIENCES = [v.strip() for v in config(
+    'GOOGLE_ALLOWED_AUDIENCES', default=SOCIAL_AUTH_GOOGLE_OAUTH2_KEY).split(',')]
 SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
     'https://www.googleapis.com/auth/userinfo.email',
     'https://www.googleapis.com/auth/userinfo.profile',

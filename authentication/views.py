@@ -140,6 +140,21 @@ class CustomConvertTokenView(ConvertTokenView):
             helper.print_log_error("get_google_access_token", ex)
             raise BadRequest('Authentication failed')
     
+    def check_google_access_token(self, access_token):
+        """
+        Accept an access token from the web popup only if Google issued it to us.
+        """
+        response = requests.get(
+            'https://oauth2.googleapis.com/tokeninfo',
+            params={'access_token': access_token},
+            timeout=10
+        )
+        allowed = settings.GOOGLE_ALLOWED_AUDIENCES
+        if response.status_code != 200 or response.json().get('aud') not in allowed:
+            helper.print_log_error("check_google_access_token", "status=" + str(response.status_code) + " body=" + response.text)
+            raise BadRequest('Authentication failed')
+        return access_token
+
     def post(self, request, *args, **kwargs):
         try:
             mutable_data = request.data.copy()
@@ -151,7 +166,12 @@ class CustomConvertTokenView(ConvertTokenView):
             # If backend is google-oauth2, get access token from code
             # If Facebook doesn't need to get access token, because it's using access token
             if request_data.get("backend") == 'google-oauth2':
-                request._request.POST['token'] = self.get_google_access_token(request_data.get("token"))
+                token = request_data.get("token") or ""
+                # Authorization codes start with "4/"; anything else is an access token
+                if token.startswith("4/"):
+                    request._request.POST['token'] = self.get_google_access_token(token)
+                else:
+                    request._request.POST['token'] = self.check_google_access_token(token)
 
             url, headers, body, stt = self.create_token_response(request._request)
             if stt == status.HTTP_400_BAD_REQUEST:
