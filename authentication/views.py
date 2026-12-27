@@ -7,7 +7,6 @@ from django.conf import settings
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from django_otp.oath import TOTP
 from configs import variable_system as var_sys
 from configs.variable_response import response_data
 from configs.messages import ERROR_MESSAGES, SUCCESS_MESSAGES, SYSTEM_MESSAGES
@@ -16,6 +15,8 @@ from django.http import HttpResponseRedirect, HttpResponseNotFound
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
+from rest_framework.decorators import throttle_classes
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.core.exceptions import BadRequest
@@ -39,6 +40,12 @@ from .serializers import (
     AvatarSerializer,
     UserSettingSerializer
 )
+
+
+class PasswordResetThrottle(AnonRateThrottle):
+    """Stops the 6-digit app reset code from being guessed."""
+    scope = "password_reset"
+    rate = "10/hour"
 
 
 class CustomTokenView(TokenView):
@@ -446,8 +453,8 @@ def forgot_password(request):
                     queue_mail.send_email_reset_password_for_web_task.delay(to=[user.email],
                                                                             reset_password_url=reset_password_url)
                 elif platform == "APP":
-                    totp = TOTP(settings.SECRET_KEY.encode())
-                    code = totp.token()
+                    code = secrets.randbelow(900000) + 100000
+                    ForgotPasswordToken.objects.filter(user=user, platform=platform).update(is_active=False)
                     new_token = ForgotPasswordToken.objects.create(user=user, expired_at=expired_at,
                                                                    code=code, platform=platform)
                     # send mail reset password cho app
@@ -465,6 +472,7 @@ def forgot_password(request):
 
 
 @api_view(http_method_names=["post"])
+@throttle_classes([PasswordResetThrottle])
 def reset_password(request):
     data = request.data
     serializer = ResetPasswordSerializer(data=data)
